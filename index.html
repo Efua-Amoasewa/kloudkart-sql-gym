@@ -1,0 +1,1726 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kloud Kart SQL Gym</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: a workbench — lesson rail on the left, one reading column with runnable SQL blocks on the right. */
+:root {
+  --bg: #f6f8f7;
+  --surface: #ffffff;
+  --sunken: #edf2f0;
+  --fg: #16211e;
+  --muted: #5b6b66;
+  --line: #d6e0dc;
+  --accent: #0d7363;
+  --accent-soft: #dcefe9;
+  --code-bg: #0f1a17;
+  --code-fg: #e4efe9;
+  --good: #1d7a43;
+  --good-soft: #e0f2e7;
+  --bad: #b3261e;
+  --bad-soft: #fbe6e4;
+  --warn-soft: #fff4d6;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1513; --surface: #141d1a; --sunken: #1a2522; --fg: #e3ece8; --muted: #93a6a0;
+    --line: #2a3834; --accent: #3fbfa4; --accent-soft: #173a33; --code-bg: #0a100e; --code-fg: #dcebe5;
+    --good: #5fcf8b; --good-soft: #15301f; --bad: #ff8a80; --bad-soft: #3a1714; --warn-soft: #33290f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1513; --surface: #141d1a; --sunken: #1a2522; --fg: #e3ece8; --muted: #93a6a0;
+  --line: #2a3834; --accent: #3fbfa4; --accent-soft: #173a33; --code-bg: #0a100e; --code-fg: #dcebe5;
+  --good: #5fcf8b; --good-soft: #15301f; --bad: #ff8a80; --bad-soft: #3a1714; --warn-soft: #33290f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.2; text-wrap: balance; margin: 0; }
+code { font-family: var(--font-mono); font-size: 0.88em; background: var(--sunken); padding: 1px 5px; border-radius: 4px; }
+pre { font-family: var(--font-mono); font-size: 13px; background: var(--sunken); padding: 10px 12px; border-radius: 8px; overflow-x: auto; margin: 10px 0; }
+pre code { background: none; padding: 0; }
+a { color: var(--accent); }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.topbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.brand .mark { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); display: grid; place-items: center; color: var(--surface); font-size: 12px; font-family: var(--font-mono); }
+.status { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; background: #c9a227; }
+.status.ready .dot { background: var(--good); }
+.status.failed .dot { background: var(--bad); }
+.topnav { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 6px 12px; font-size: 13.5px; font-weight: 500; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.btn.ghost { background: transparent; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: calc(100vh - 60px); }
+.rail { border-right: 1px solid var(--line); background: var(--surface); padding: 16px 12px 40px; position: sticky; top: 56px; align-self: start; max-height: calc(100vh - 56px); overflow-y: auto; }
+.rail h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 18px 8px 6px; font-weight: 600; }
+.rail a { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; color: var(--fg); text-decoration: none; font-size: 14px; }
+.rail a:hover { background: var(--sunken); }
+.rail a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.rail .tick { margin-left: auto; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rail .tick.full { color: var(--good); font-weight: 600; }
+.mobile-nav { display: none; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--line); background: var(--surface); }
+.mobile-nav select { width: 100%; padding: 8px; font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+
+main { min-width: 0; padding-block: 28px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.col { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 600; }
+.lead { color: var(--muted); font-size: 15px; max-width: 70ch; }
+.labline { background: var(--accent-soft); border-radius: var(--radius); padding: 10px 14px; font-size: 14px; }
+.labline b { color: var(--accent); }
+.idea { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 20px; }
+.idea p, .idea ul { max-width: 72ch; }
+.idea .flow { font-family: var(--font-mono); font-size: 13px; background: var(--sunken); padding: 8px 12px; border-radius: 8px; }
+table.mini { border-collapse: collapse; font-size: 13.5px; margin: 10px 0; }
+table.mini th, table.mini td { border: 1px solid var(--line); padding: 5px 10px; text-align: left; }
+.section-title { display: flex; align-items: baseline; gap: 10px; }
+.section-title h2 { font-size: 20px; }
+.section-title span { color: var(--muted); font-size: 13px; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.card.done { border-color: var(--good); }
+.card-head { display: flex; gap: 10px; align-items: flex-start; }
+.card-head .num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--sunken); display: grid; place-items: center; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.card.done .card-head .num { background: var(--good); color: var(--surface); }
+.card-head .prompt { flex: 1; min-width: 0; }
+.editor { width: 100%; min-height: 90px; resize: vertical; font-family: var(--font-mono); font-size: 13.5px; line-height: 1.55; background: var(--code-bg); color: var(--code-fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; tab-size: 2; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.actions .kbd { margin-left: auto; font-size: 12px; color: var(--muted); }
+.out { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.res-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; max-height: 360px; overflow-y: auto; }
+table.res { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; width: max-content; min-width: 100%; }
+table.res th { position: sticky; top: 0; background: var(--sunken); text-align: left; font-weight: 600; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.res td { padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: pre; font-family: var(--font-mono); font-size: 12.5px; }
+table.res td.null { color: var(--muted); font-style: italic; }
+.meta { font-size: 12.5px; color: var(--muted); }
+.msg { border-radius: 8px; padding: 9px 12px; font-size: 14px; }
+.msg.err { background: var(--bad-soft); color: var(--bad); }
+.msg.ok { background: var(--good-soft); color: var(--good); }
+.msg.no { background: var(--warn-soft); }
+.msg.info { background: var(--sunken); }
+.msg pre { background: transparent; padding: 0; margin: 6px 0 0; white-space: pre-wrap; }
+.hint, .solution { border-left: 3px solid var(--accent); border-radius: 0; padding: 4px 0 4px 12px; font-size: 14px; }
+.quiz label { display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.quiz label:hover { border-color: var(--accent); }
+.quiz { display: flex; flex-direction: column; gap: 6px; }
+
+.concepts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.concept-group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.concept-group h3 { font-size: 15px; margin-bottom: 8px; }
+.concept-group ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.concept-group li a { text-decoration: none; color: var(--fg); }
+.concept-group li a:hover { color: var(--accent); }
+.concept-group .lab { display: block; font-size: 12px; color: var(--muted); }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.steps div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; font-size: 14px; }
+.steps b { display: block; font-family: var(--font-display); margin-bottom: 2px; }
+.progressbar { height: 8px; border-radius: 4px; background: var(--sunken); overflow: hidden; }
+.progressbar span { display: block; height: 100%; background: var(--accent); }
+
+.schema { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.schema .card h3 { font-size: 15px; font-family: var(--font-mono); }
+.schema ul { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.schema li { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--line); padding: 3px 0; }
+.schema li span { color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+
+.race { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.race .modes { display: flex; gap: 6px; flex-wrap: wrap; }
+.race .modes .btn.on { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.race .board { display: grid; grid-template-columns: 1fr 120px 1fr; gap: 10px; align-items: stretch; }
+.race .lane { border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-width: 0; }
+.race .lane h4 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.race .lane ol { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.race .lane li.now { font-weight: 600; color: var(--accent); }
+.race .lane li.wait { color: #b07d00; }
+.race .shelf { border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 8px; }
+.race .shelf .n { font-family: var(--font-display); font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.race .shelf .n.neg { color: var(--bad); }
+.race .shelf small { color: var(--muted); font-size: 12px; }
+.race .note { font-size: 14px; min-height: 2.6em; }
+
+.loading { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+footer { color: var(--muted); font-size: 12.5px; text-align: center; padding: 24px 16px 40px; }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .rail { display: none; }
+  .mobile-nav { display: block; }
+  .topnav { margin-left: 0; width: 100%; }
+  .race .board { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) { .progressbar span { transition: width .4s ease; } }
+</style>
+
+<header class="topbar">
+  <div class="brand"><span class="mark">KK</span>Kloud Kart SQL Gym</div>
+  <div class="status" id="status"><span class="dot"></span><span id="status-text">Starting PostgreSQL…</span></div>
+  <nav class="topnav">
+    <button class="btn ghost" id="nav-home">Concepts</button>
+    <button class="btn ghost" id="nav-playground">Playground</button>
+    <button class="btn ghost" id="nav-tables">Tables</button>
+    <button class="btn" id="reset-db">Reset database</button>
+  </nav>
+</header>
+<div class="mobile-nav"><label for="mobile-select" class="meta">Go to</label><select id="mobile-select"></select></div>
+<div class="layout">
+  <aside class="rail" id="rail" aria-label="Lessons"></aside>
+  <main><div class="col" id="view"></div></main>
+</div>
+<footer>Runs PostgreSQL 17.5 inside your browser (the lab uses 18; nothing here differs). Your answers and progress are saved in this browser only. The data is made up.</footer>
+
+<script>
+// Lessons for the SQL gym. Each lesson: id, group, title, lab (where it shows up in the lab),
+// idea (HTML), optional setup (idempotent SQL run when the lesson opens), optional widget,
+// examples [{label, sql, expectError?}], exercises [{prompt, hint, solution, ordered?, check?}]
+// or quiz exercises [{type:'quiz', prompt, options, answer, explain}].
+// A `check` is SQL whose LAST result row has a boolean column `ok`.
+
+var REPORT_SETUP = `
+CREATE TABLE IF NOT EXISTS order_status_map (
+  raw_status text PRIMARY KEY, canonical_status text NOT NULL, counts_as_spend boolean NOT NULL);
+INSERT INTO order_status_map
+SELECT DISTINCT status,
+       CASE lower(trim(status)) WHEN 'complete' THEN 'completed' WHEN 'canceled' THEN 'cancelled' ELSE lower(trim(status)) END,
+       lower(trim(status)) IN ('completed', 'complete', 'shipped')
+FROM orders
+ON CONFLICT (raw_status) DO NOTHING;
+CREATE OR REPLACE VIEW customer_identity AS
+SELECT customer_id, min(customer_id) OVER (PARTITION BY lower(trim(email))) AS person_id
+FROM customers;
+CREATE OR REPLACE VIEW spend_orders AS
+SELECT o.order_id, ci.person_id, o.order_date, o.total_amount
+FROM orders o
+JOIN order_status_map sm  ON sm.raw_status = o.status
+JOIN customer_identity ci ON ci.customer_id = o.customer_id
+WHERE sm.counts_as_spend AND o.order_date <= now();`;
+
+var LESSONS = [
+
+// ------------------------------------------------------------------ FOUNDATIONS
+{
+  id: 'select', group: 'Foundations', title: 'SELECT, WHERE, ORDER BY, LIMIT',
+  lab: 'Every query in the lab starts here: reading rows, filtering them, sorting them.',
+  idea: `
+<p>A <b>table</b> is like a spreadsheet: columns are headings, rows are entries. A query asks for some columns of some rows.</p>
+<ul>
+<li><code>SELECT</code> picks the columns (<code>*</code> means all of them).</li>
+<li><code>FROM</code> names the table.</li>
+<li><code>WHERE</code> keeps only rows that pass a test.</li>
+<li><code>ORDER BY</code> sorts (add <code>DESC</code> for biggest first). Without it, the order is not guaranteed.</li>
+<li><code>LIMIT</code> keeps only the first few rows.</li>
+</ul>
+<p>Click <b>Tables</b> at the top to see every table and its columns. They are the same six tables as the lab, with made-up data.</p>`,
+  examples: [
+    { label: 'The 10 most expensive products', sql: `SELECT product_id, product_name, price, stock_quantity
+FROM products
+ORDER BY price DESC
+LIMIT 10;` },
+    { label: 'Customers in Kumasi', sql: `SELECT customer_id, full_name, city
+FROM customers
+WHERE city = 'Kumasi'
+LIMIT 5;` }
+  ],
+  exercises: [
+    { prompt: 'Show <code>product_name</code> and <code>stock_quantity</code> of every product with <b>fewer than 5</b> units in stock, lowest stock first, then by <code>product_id</code>.',
+      hint: 'WHERE stock_quantity < 5, then ORDER BY two columns separated by a comma.',
+      solution: `SELECT product_name, stock_quantity
+FROM products
+WHERE stock_quantity < 5
+ORDER BY stock_quantity, product_id;`, ordered: true },
+    { prompt: 'The 5 most expensive products in category <code>101</code> (Smartphones): <code>product_name</code> and <code>price</code>, most expensive first (if two cost the same, smaller <code>product_id</code> first).',
+      hint: 'Filter on category_id = 101, sort by price DESC, then product_id, and LIMIT 5.',
+      solution: `SELECT product_name, price
+FROM products
+WHERE category_id = 101
+ORDER BY price DESC, product_id
+LIMIT 5;`, ordered: true }
+  ]
+},
+{
+  id: 'evaluation-order', group: 'Foundations', title: 'The order SQL really runs in',
+  lab: 'Explains most confusing errors, and why a window function needs a CTE before you can filter on it (the top-100).',
+  idea: `
+<p>You <i>write</i> <code>SELECT</code> first, but the database <i>runs</i> the parts in this order:</p>
+<p class="flow">FROM / JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT</p>
+<ul>
+<li>A name you give in <code>SELECT … AS name</code> is born in step 5, so <code>WHERE</code> (step 2) can't use it. <code>ORDER BY</code> (step 6) can.</li>
+<li><code>WHERE</code> filters <b>rows</b> before grouping; <code>HAVING</code> filters <b>groups</b> after grouping.</li>
+</ul>`,
+  examples: [
+    { label: 'This fails: WHERE runs before the alias exists', expectError: true, sql: `SELECT product_name, price * 1.15 AS price_with_vat
+FROM products
+WHERE price_with_vat > 400;` },
+    { label: 'This works: repeat the expression in WHERE, use the alias in ORDER BY', sql: `SELECT product_name, round(price * 1.15, 2) AS price_with_vat
+FROM products
+WHERE price * 1.15 > 400
+ORDER BY price_with_vat DESC;` }
+  ],
+  exercises: [
+    { prompt: 'Show <code>product_name</code> and <code>price_with_vat</code> (price × 1.15, rounded to 2 decimals) for products whose price with VAT is <b>over 400</b>.',
+      hint: 'Use round(price * 1.15, 2) AS price_with_vat in SELECT, and repeat price * 1.15 > 400 in WHERE.',
+      solution: `SELECT product_name, round(price * 1.15, 2) AS price_with_vat
+FROM products
+WHERE price * 1.15 > 400;` },
+    { prompt: 'Using <code>HAVING</code>: each <code>city</code> exactly as typed and its number of customers, only cities with <b>more than 100</b> customers.',
+      hint: 'GROUP BY city, then HAVING count(*) > 100.',
+      solution: `SELECT city, count(*) AS customers
+FROM customers
+GROUP BY city
+HAVING count(*) > 100;` }
+  ]
+},
+{
+  id: 'joins', group: 'Foundations', title: 'Joins, and finding what is missing',
+  lab: 'Deliverable 1: orphan orders (F-09), orphan order lines (F-08), log rows for deleted products (F-14).',
+  idea: `
+<p>A <b>join</b> glues rows from two tables together using a rule (<code>ON</code>): "match the order's <code>customer_id</code> to the customer's <code>customer_id</code>".</p>
+<ul>
+<li><code>JOIN</code> (inner) keeps only rows that found a match, and <b>silently drops</b> the rest.</li>
+<li><code>LEFT JOIN</code> keeps <b>every</b> row of the first table; where nothing matched, the second table's columns are <code>NULL</code>.</li>
+<li>The <b>anti-join</b> <code>LEFT JOIN … WHERE right.id IS NULL</code> shows exactly the rows with no match: the orphans a missing foreign key let in.</li>
+</ul>
+<p>Before running a join, predict its row count. A surprise tells you something true about the data.</p>`,
+  examples: [
+    { label: 'Inner join vs left join: count the difference', sql: `SELECT
+  (SELECT count(*) FROM orders o JOIN customers c ON c.customer_id = o.customer_id)      AS inner_join_rows,
+  (SELECT count(*) FROM orders o LEFT JOIN customers c ON c.customer_id = o.customer_id) AS left_join_rows;` },
+    { label: 'One order with its lines and product names', sql: `SELECT o.order_id, o.status, p.product_name, oi.quantity, oi.unit_price
+FROM orders o
+JOIN order_items oi ON oi.order_id = o.order_id
+JOIN products p     ON p.product_id = oi.product_id
+WHERE o.order_id = 500010;` }
+  ],
+  exercises: [
+    { prompt: 'Find the orders whose customer does not exist: <code>order_id</code>, <code>customer_id</code>.',
+      hint: 'orders LEFT JOIN customers, then keep rows WHERE the customer side IS NULL.',
+      solution: `SELECT o.order_id, o.customer_id
+FROM orders o
+LEFT JOIN customers c ON c.customer_id = o.customer_id
+WHERE c.customer_id IS NULL;` },
+    { prompt: 'Find the order lines whose order does not exist: <code>order_item_id</code>, <code>order_id</code>.',
+      hint: 'Same pattern: order_items LEFT JOIN orders.',
+      solution: `SELECT oi.order_item_id, oi.order_id
+FROM order_items oi
+LEFT JOIN orders o ON o.order_id = oi.order_id
+WHERE o.order_id IS NULL;` },
+    { prompt: 'Movement-log rows for products that no longer exist: <code>log_id</code>, <code>product_id</code>.',
+      hint: 'inventory_log LEFT JOIN products.',
+      solution: `SELECT l.log_id, l.product_id
+FROM inventory_log l
+LEFT JOIN products p ON p.product_id = l.product_id
+WHERE p.product_id IS NULL;` }
+  ]
+},
+{
+  id: 'group-by', group: 'Foundations', title: 'GROUP BY, HAVING and aggregates',
+  lab: 'Totals and counts per customer (the report), duplicate emails (F-06), status spellings (F-03).',
+  idea: `
+<p><code>GROUP BY</code> puts rows with the same value into one pile and returns <b>one row per pile</b>. Aggregates work on each pile: <code>count(*)</code>, <code>sum()</code>, <code>avg()</code>, <code>min()</code>, <code>max()</code>.</p>
+<ul>
+<li>Every column in <code>SELECT</code> that is not inside an aggregate must be in <code>GROUP BY</code>.</li>
+<li><code>count(*)</code> counts rows; <code>count(column)</code> counts rows where that column is not <code>NULL</code>.</li>
+<li><code>HAVING</code> keeps only some piles, e.g. <code>HAVING count(*) &gt; 1</code> finds duplicates.</li>
+</ul>`,
+  examples: [
+    { label: 'Orders per status, as typed (see the messy spellings)', sql: `SELECT status, count(*) AS orders
+FROM orders
+GROUP BY status
+ORDER BY orders DESC;` },
+    { label: 'count(*) vs count(column)', sql: `SELECT count(*) AS lines, count(unit_price) AS lines_with_a_price
+FROM order_items;` }
+  ],
+  exercises: [
+    { prompt: 'Per <code>category_id</code> (including products with no category): the number of products and their total stock.',
+      hint: 'GROUP BY category_id with count(*) and sum(stock_quantity). NULL forms its own group.',
+      solution: `SELECT category_id, count(*) AS products, sum(stock_quantity) AS total_stock
+FROM products
+GROUP BY category_id;` },
+    { prompt: 'Emails used by more than one customer row, compared trimmed and lower-case: the normalised email and how many rows share it.',
+      hint: 'GROUP BY lower(trim(email)) HAVING count(*) > 1.',
+      solution: `SELECT lower(trim(email)) AS email, count(*) AS rows_sharing
+FROM customers
+GROUP BY lower(trim(email))
+HAVING count(*) > 1;` }
+  ]
+},
+{
+  id: 'case-filter', group: 'Foundations', title: 'CASE and counting several things in one pass',
+  lab: 'Mapping 15 status spellings to 5 meanings; counting several kinds of fault in one query.',
+  idea: `
+<p><code>CASE</code> is SQL's if/else. It produces a value, so it can go anywhere a value can.</p>
+<pre>CASE WHEN stock_quantity &lt;= 0 THEN 'out of stock'
+     WHEN stock_quantity &lt; 5  THEN 'low'
+     ELSE 'ok' END</pre>
+<p>To count several things in <b>one pass</b> over a table, put a condition on each count: <code>count(*) FILTER (WHERE …)</code>. That is how a report reads the orders table once instead of six times.</p>`,
+  examples: [
+    { label: 'Label every product by stock level', sql: `SELECT product_name, stock_quantity,
+       CASE WHEN stock_quantity <= 0 THEN 'out of stock'
+            WHEN stock_quantity < 5  THEN 'low'
+            ELSE 'ok' END AS stock_level
+FROM products
+LIMIT 15;` },
+    { label: 'Several counts in one pass', sql: `SELECT count(*) AS all_orders,
+       count(*) FILTER (WHERE status = 'completed') AS exactly_completed,
+       count(*) FILTER (WHERE lower(trim(status)) IN ('completed', 'complete')) AS completed_any_spelling
+FROM orders;` }
+  ],
+  exercises: [
+    { prompt: 'One row: total orders, completed orders (any spelling, including <code>complete</code>), and cancelled orders (any spelling, including <code>canceled</code>).',
+      hint: 'Three counts with FILTER (WHERE lower(trim(status)) IN (…)).',
+      solution: `SELECT count(*) AS all_orders,
+       count(*) FILTER (WHERE lower(trim(status)) IN ('completed', 'complete')) AS completed,
+       count(*) FILTER (WHERE lower(trim(status)) IN ('cancelled', 'canceled')) AS cancelled
+FROM orders;` },
+    { prompt: 'Label products <code>out of stock</code> (0 or less), <code>low</code> (1 to 4) or <code>ok</code> (5 or more), and count products per label.',
+      hint: 'Put the CASE in SELECT and GROUP BY the same CASE (or GROUP BY 1).',
+      solution: `SELECT CASE WHEN stock_quantity <= 0 THEN 'out of stock'
+            WHEN stock_quantity < 5  THEN 'low'
+            ELSE 'ok' END AS stock_level,
+       count(*) AS products
+FROM products
+GROUP BY 1;` }
+  ]
+},
+{
+  id: 'text-dates', group: 'Foundations', title: 'Cleaning text and working with dates',
+  lab: 'Matching duplicate emails, cleaning city and status spellings, monthly spend, future-dated orders (F-11).',
+  idea: `
+<ul>
+<li><code>trim(x)</code> removes spaces at both ends; <code>lower(x)</code> / <code>upper(x)</code> change case; <code>||</code> glues text together.</li>
+<li><code>now()</code> is this moment; <code>current_date</code> is today.</li>
+<li><code>date_trunc('month', d)</code> chops a date to the first of its month, so all of March groups together.</li>
+<li><code>interval '12 months'</code> is a length of time; <code>now() - interval '12 months'</code> is a year ago.</li>
+<li><code>x::date</code> converts a value to a date (<code>::</code> means "convert to").</li>
+</ul>`,
+  examples: [
+    { label: 'Messy city spellings', sql: `SELECT '[' || city || ']' AS city_as_typed, count(*)
+FROM customers
+GROUP BY city
+ORDER BY city;` },
+    { label: 'Orders per month', sql: `SELECT date_trunc('month', order_date)::date AS month, count(*) AS orders
+FROM orders
+GROUP BY 1
+ORDER BY 1;` }
+  ],
+  exercises: [
+    { prompt: 'Clean city names (<code>lower(trim(city))</code>) as <code>clean_city</code>, with the number of customers in each.',
+      hint: 'GROUP BY the same expression.',
+      solution: `SELECT lower(trim(city)) AS clean_city, count(*) AS customers
+FROM customers
+GROUP BY lower(trim(city));` },
+    { prompt: 'Orders dated in the future: <code>order_id</code>, <code>order_date</code>.',
+      hint: 'WHERE order_date > now().',
+      solution: `SELECT order_id, order_date
+FROM orders
+WHERE order_date > now();` },
+    { prompt: 'Number of orders per month in calendar year 2026: <code>month</code> (as a date) and <code>orders</code>.',
+      hint: "WHERE order_date >= '2026-01-01' AND order_date < '2027-01-01', then GROUP BY date_trunc('month', order_date).",
+      solution: `SELECT date_trunc('month', order_date)::date AS month, count(*) AS orders
+FROM orders
+WHERE order_date >= '2026-01-01' AND order_date < '2027-01-01'
+GROUP BY 1;` }
+  ]
+},
+{
+  id: 'subqueries', group: 'Foundations', title: 'Subqueries, EXISTS and the NOT IN trap',
+  lab: 'Checks like "categories not reachable from the top" use NOT IN / NOT EXISTS with a subquery.',
+  idea: `
+<p>A <b>subquery</b> is a query inside a query, in brackets.</p>
+<ul>
+<li>One that doesn't depend on the outer row runs once: <code>WHERE price &gt; (SELECT avg(price) FROM products)</code>.</li>
+<li>A <b>correlated</b> one mentions the outer row, so in principle it runs once per row. Fine on 10 rows, slow on a million; a join is often better.</li>
+<li><code>EXISTS (…)</code> asks "is there at least one?" and can stop at the first match.</li>
+<li>⚠️ <code>NOT IN (subquery)</code> returns <b>nothing at all</b> if the subquery contains a single <code>NULL</code>. Use <code>NOT EXISTS</code> instead.</li>
+</ul>`,
+  examples: [
+    { label: 'The NOT IN trap: products whose category is not in a list containing NULL', sql: `SELECT count(*) AS with_not_in
+FROM products
+WHERE category_id NOT IN (SELECT category_id FROM products WHERE product_id IN (5060, 5001));` },
+    { label: 'Correlated subquery: number of orders per customer', sql: `SELECT c.customer_id, c.full_name,
+       (SELECT count(*) FROM orders o WHERE o.customer_id = c.customer_id) AS orders
+FROM customers c
+ORDER BY orders DESC
+LIMIT 5;` }
+  ],
+  exercises: [
+    { prompt: 'Products priced above the average product price: <code>product_name</code>, <code>price</code>.',
+      hint: 'WHERE price > (SELECT avg(price) FROM products).',
+      solution: `SELECT product_name, price
+FROM products
+WHERE price > (SELECT avg(price) FROM products);` },
+    { prompt: 'Categories that have <b>no products directly in them</b> (they may still have sub-categories): <code>category_id</code>, <code>category_name</code>.',
+      hint: 'WHERE NOT EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.category_id).',
+      solution: `SELECT c.category_id, c.category_name
+FROM categories c
+WHERE NOT EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.category_id);` }
+  ]
+},
+{
+  id: 'percentiles', group: 'Foundations', title: 'Median and percentiles',
+  lab: 'Order values are lopsided, so the average overstates "a typical order".',
+  idea: `
+<p>An average can be computed in any order; a <b>median</b> needs the values sorted first. SQL writes that ordering in its own clause:</p>
+<pre>percentile_cont(0.5) WITHIN GROUP (ORDER BY total_amount)</pre>
+<ul>
+<li><code>percentile_cont</code> can return a value between two real ones (good for money).</li>
+<li><code>percentile_disc</code> always returns a real value from the data.</li>
+<li>A big gap between mean and median means a few large values pull the mean up.</li>
+</ul>`,
+  examples: [
+    { label: 'Mean vs median order value', sql: `SELECT round(avg(total_amount), 2) AS mean,
+       percentile_cont(0.5) WITHIN GROUP (ORDER BY total_amount) AS median
+FROM orders;` }
+  ],
+  exercises: [
+    { prompt: 'One row: the median, the 90th percentile (both with <code>percentile_cont</code>) and the average of <code>total_amount</code> (average rounded to 2 decimals).',
+      hint: 'percentile_cont(0.9) gives the 90th percentile.',
+      solution: `SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY total_amount) AS median,
+       percentile_cont(0.9) WITHIN GROUP (ORDER BY total_amount) AS p90,
+       round(avg(total_amount), 2) AS mean
+FROM orders;` },
+    { prompt: 'The median order value per <code>status</code> as typed.',
+      hint: 'Add GROUP BY status; the percentile is then computed per group.',
+      solution: `SELECT status, percentile_cont(0.5) WITHIN GROUP (ORDER BY total_amount) AS median
+FROM orders
+GROUP BY status;` }
+  ]
+},
+
+// ------------------------------------------------------------------ DATA QUALITY
+{
+  id: 'constraints', group: 'Data quality', title: 'Constraints, and NOT VALID',
+  lab: 'sql/02_schema_fixes.sql: no negative stock, foreign keys, checks, all for new writes.',
+  idea: `
+<p>A <b>constraint</b> is a rule the database enforces on every write, even when the application has a bug.</p>
+<ul>
+<li><code>PRIMARY KEY</code>: unique and never empty. <code>UNIQUE</code>: no two rows share a value.</li>
+<li><code>FOREIGN KEY … REFERENCES</code>: the value must exist in another table.</li>
+<li><code>CHECK (…)</code>: a rule you write, e.g. <code>stock_quantity &gt;= 0</code>. <code>NOT NULL</code>: never empty.</li>
+</ul>
+<p>You can't add a rule while old rows break it. <code>NOT VALID</code> means "enforce it on every <b>new</b> write, but don't check the old rows". In the lab, old faults were reported and new ones blocked, because the correct old values were unknown.</p>`,
+  examples: [
+    { label: 'This fails: some products already have negative stock', expectError: true, sql: `ALTER TABLE products ADD CONSTRAINT stock_not_negative_strict CHECK (stock_quantity >= 0);` },
+    { label: 'This works: the same rule, for new writes only', sql: `ALTER TABLE products DROP CONSTRAINT IF EXISTS stock_not_negative;
+ALTER TABLE products ADD CONSTRAINT stock_not_negative CHECK (stock_quantity >= 0) NOT VALID;
+SELECT conname, convalidated FROM pg_constraint WHERE conname = 'stock_not_negative';` },
+    { label: 'Now a new negative stock is refused (an error here is the rule working)', expectError: true, sql: `UPDATE products SET stock_quantity = -1 WHERE product_id = 5001;` }
+  ],
+  exercises: [
+    { prompt: 'Add a rule named <code>qty_positive</code> so order lines can never have a quantity of 0 or less. (Start with <code>ALTER TABLE order_items DROP CONSTRAINT IF EXISTS qty_positive;</code> so you can re-run it.)',
+      hint: 'ALTER TABLE order_items ADD CONSTRAINT qty_positive CHECK (quantity > 0); No existing row breaks it, so it can be fully valid.',
+      solution: `ALTER TABLE order_items DROP CONSTRAINT IF EXISTS qty_positive;
+ALTER TABLE order_items ADD CONSTRAINT qty_positive CHECK (quantity > 0);`,
+      check: `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'qty_positive' AND contype = 'c') AS ok;` },
+    { prompt: 'Add a foreign key named <code>orders_customer_fk</code> so new orders must name a real customer. The existing orphan orders must not stop you.',
+      hint: 'FOREIGN KEY (customer_id) REFERENCES customers (customer_id) NOT VALID.',
+      solution: `ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_customer_fk;
+ALTER TABLE orders ADD CONSTRAINT orders_customer_fk
+  FOREIGN KEY (customer_id) REFERENCES customers (customer_id) NOT VALID;`,
+      check: `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orders_customer_fk' AND contype = 'f') AS ok;` },
+    { type: 'quiz', prompt: 'Why did the lab add most rules with <code>NOT VALID</code> instead of fixing the old rows first?',
+      options: ['NOT VALID rules run faster', 'The correct old values were unknown, so old faults were reported, not rewritten', 'PostgreSQL does not allow rules on old rows', 'To avoid writing an ADR'],
+      answer: 1, explain: 'Only a shelf count knows the real stock, and only the business knows a missing customer. Guessing would hide the problem.' }
+  ]
+},
+{
+  id: 'diagnosis', group: 'Data quality', title: 'Diagnosing the data (Deliverable 1)',
+  lab: 'sql/01_integrity_checks.sql and docs/data_findings.md.',
+  idea: `
+<p>Read the schema for the rules it is <b>missing</b>, then count what slipped through. Four questions:</p>
+<table class="mini"><tr><th>Missing rule</th><th>Query shape</th></tr>
+<tr><td>Relationship (foreign key)</td><td><code>LEFT JOIN … WHERE right.id IS NULL</code></td></tr>
+<tr><td>Identity (unique)</td><td><code>GROUP BY … HAVING count(*) &gt; 1</code></td></tr>
+<tr><td>Value range (check)</td><td><code>WHERE</code> the impossible value</td></tr>
+<tr><td>Vocabulary (free text)</td><td><code>GROUP BY status</code></td></tr></table>
+<p>Put every check in <b>one query</b> with <code>UNION ALL</code>, one row per check. Then for each fault ask <b>"so what?"</b>: which number Nana uses does it break? Rank by that cost, not by row count. And remember: not everything odd is wrong. A negative <code>change_qty</code> is just stock going out.</p>`,
+  examples: [
+    { label: 'A mini integrity script: one row per check', sql: `SELECT 'products with negative stock' AS check_name, count(*) AS row_count
+FROM products WHERE stock_quantity < 0
+UNION ALL
+SELECT 'distinct status spellings', count(DISTINCT status) FROM orders
+UNION ALL
+SELECT 'order lines with quantity 999 or more', count(*) FROM order_items WHERE quantity >= 999
+UNION ALL
+SELECT 'order lines with no price', count(*) FROM order_items WHERE unit_price IS NULL;` }
+  ],
+  exercises: [
+    { prompt: 'Count the products whose <code>stock_quantity</code> does <b>not</b> equal the sum of their <code>change_qty</code> in <code>inventory_log</code>. One number.',
+      hint: 'JOIN products to (SELECT product_id, sum(change_qty) FROM inventory_log GROUP BY product_id) and count where they differ.',
+      solution: `SELECT count(*) AS products_out_of_step
+FROM products p
+JOIN (SELECT product_id, sum(change_qty) AS logged FROM inventory_log GROUP BY product_id) l
+  ON l.product_id = p.product_id
+WHERE p.stock_quantity <> l.logged;` },
+    { prompt: "Write <b>one</b> query returning two rows (<code>check_name</code>, <code>row_count</code>) with exactly these names: <code>'orders with missing customer'</code> and <code>'order lines with missing order'</code>.",
+      hint: 'Two anti-joins glued with UNION ALL.',
+      solution: `SELECT 'orders with missing customer' AS check_name, count(*) AS row_count
+FROM orders o LEFT JOIN customers c ON c.customer_id = o.customer_id
+WHERE c.customer_id IS NULL
+UNION ALL
+SELECT 'order lines with missing order', count(*)
+FROM order_items oi LEFT JOIN orders o ON o.order_id = oi.order_id
+WHERE o.order_id IS NULL;` },
+    { prompt: 'How much money (<code>total_amount</code>) sits in orders whose customer does not exist? One number. This is the "so what" of that fault.',
+      hint: 'sum(o.total_amount) on the orphan anti-join.',
+      solution: `SELECT sum(o.total_amount) AS money_without_a_customer
+FROM orders o
+LEFT JOIN customers c ON c.customer_id = o.customer_id
+WHERE c.customer_id IS NULL;` },
+    { type: 'quiz', prompt: 'Which of these <b>looks</b> wrong but is <b>not</b> a fault?',
+      options: ['Orders whose customer does not exist', "Negative change_qty on 'sale' rows in inventory_log", 'The same person registered twice', 'An order line with quantity 9999'],
+      answer: 1, explain: 'change_qty is signed by design: negative means stock going out. Reporting it as a fault tells the reader you did not look.' }
+  ]
+},
+
+// ------------------------------------------------------------------ MONDAY REPORT
+{
+  id: 'views', group: 'The Monday report', title: 'Views: a saved question',
+  lab: 'sql/05_monday_report.sql builds the report as views; one definition of "spend".',
+  setup: REPORT_SETUP,
+  idea: `
+<p>A <b>view</b> is a saved question with a name. Reading it re-runs the question on today's data, so it is always fresh.</p>
+<pre>CREATE OR REPLACE VIEW name AS SELECT …;</pre>
+<p>This lesson has already created the lab's building blocks for you:</p>
+<ul>
+<li><code>order_status_map</code>: every status spelling, its meaning, and whether it counts as spend.</li>
+<li><code>customer_identity</code>: gives duplicate customers one <code>person_id</code> (the lowest id per normalised email).</li>
+<li><code>spend_orders</code>: the orders that count (completed or shipped, real customer, not in the future).</li>
+</ul>
+<p>Look at them with <code>SELECT * FROM spend_orders LIMIT 10;</code>.</p>`,
+  examples: [
+    { label: 'The status map', sql: `SELECT canonical_status, counts_as_spend, count(*) AS spellings
+FROM order_status_map
+GROUP BY 1, 2
+ORDER BY 1;` },
+    { label: 'A duplicated customer gets one person_id', sql: `SELECT c.customer_id, c.email, ci.person_id
+FROM customers c
+JOIN customer_identity ci ON ci.customer_id = c.customer_id
+WHERE c.customer_id IN (2, 1002);` }
+  ],
+  exercises: [
+    { prompt: 'Create a view named <code>my_customer_totals</code> with columns <code>customer_id</code>, <code>total_spent</code>, <code>order_count</code>, over orders whose status is completed, complete or shipped (any spelling). Use <code>CREATE OR REPLACE VIEW</code>.',
+      hint: 'GROUP BY customer_id over orders WHERE lower(trim(status)) IN (…).',
+      solution: `CREATE OR REPLACE VIEW my_customer_totals AS
+SELECT customer_id, sum(total_amount) AS total_spent, count(*) AS order_count
+FROM orders
+WHERE lower(trim(status)) IN ('completed', 'complete', 'shipped')
+GROUP BY customer_id;`,
+      check: `SELECT (SELECT sum(total_spent) FROM my_customer_totals)
+         = (SELECT sum(total_amount) FROM orders WHERE lower(trim(status)) IN ('completed', 'complete', 'shipped'))
+   AND (SELECT count(*) FROM my_customer_totals)
+         = (SELECT count(DISTINCT customer_id) FROM orders WHERE lower(trim(status)) IN ('completed', 'complete', 'shipped')) AS ok;` },
+    { prompt: 'Using <code>spend_orders</code>: the number of counted orders and the total spend. One row.',
+      hint: 'count(*) and sum(total_amount) FROM spend_orders.',
+      solution: `SELECT count(*) AS orders, sum(total_amount) AS spend
+FROM spend_orders;` }
+  ]
+},
+{
+  id: 'window-partition', group: 'The Monday report', title: 'Window functions: keep every row',
+  lab: 'The report needs each order AND its customer\'s figures on the same row.',
+  setup: REPORT_SETUP,
+  idea: `
+<p><code>GROUP BY</code> squashes rows: many orders in, one row per person out. A <b>window function</b> does the same arithmetic but <b>keeps every row</b>, writing the answer beside it.</p>
+<pre>sum(total_amount) OVER (PARTITION BY person_id)</pre>
+<ul>
+<li><code>OVER (…)</code> marks it as a window function.</li>
+<li><code>PARTITION BY person_id</code> means "only look at rows of the same person".</li>
+</ul>
+<p>Like Excel's SUMIF in a new column: every order gets its person's total next to it.</p>`,
+  examples: [
+    { label: 'GROUP BY: one row per person', sql: `SELECT person_id, sum(total_amount) AS person_total
+FROM spend_orders
+GROUP BY person_id
+ORDER BY person_id
+LIMIT 5;` },
+    { label: 'Window: every order, with its person total beside it', sql: `SELECT order_id, person_id, total_amount,
+       sum(total_amount) OVER (PARTITION BY person_id) AS person_total
+FROM spend_orders
+ORDER BY person_id, order_date
+LIMIT 12;` }
+  ],
+  exercises: [
+    { prompt: 'Every spend order with its person\'s total beside it: <code>order_id</code>, <code>person_id</code>, <code>total_amount</code>, <code>person_total</code>.',
+      hint: 'sum(total_amount) OVER (PARTITION BY person_id).',
+      solution: `SELECT order_id, person_id, total_amount,
+       sum(total_amount) OVER (PARTITION BY person_id) AS person_total
+FROM spend_orders;` },
+    { prompt: 'Each order\'s share of its person\'s total, as a percentage rounded to 1 decimal: <code>order_id</code>, <code>pct</code>.',
+      hint: 'round(100 * total_amount / sum(total_amount) OVER (PARTITION BY person_id), 1).',
+      solution: `SELECT order_id,
+       round(100 * total_amount / sum(total_amount) OVER (PARTITION BY person_id), 1) AS pct
+FROM spend_orders;` }
+  ]
+},
+{
+  id: 'running-totals', group: 'The Monday report', title: 'Running totals, and ROWS vs RANGE',
+  lab: 'Adwoa\'s hand-kept running total; the ROWS frame decision in ADR-004.',
+  setup: REPORT_SETUP,
+  idea: `
+<p>Add <code>ORDER BY</code> inside <code>OVER</code> and the sum becomes "so far": each row adds up this person's orders from the first one up to this one.</p>
+<pre>sum(total_amount) OVER (PARTITION BY person_id ORDER BY order_date, order_id
+                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)</pre>
+<p>The <b>frame</b> matters when two rows tie on the ORDER BY value. The default, <code>RANGE</code>, gives every tied row the combined total. <code>ROWS</code> counts row by row, so each order adds exactly its own amount. The lab chose <code>ROWS</code> with <code>order_id</code> as a tie-breaker.</p>`,
+  examples: [
+    { label: 'ROWS vs RANGE on two orders with the same date', sql: `SELECT d, amount,
+       sum(amount) OVER (ORDER BY d ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS rows_total,
+       sum(amount) OVER (ORDER BY d) AS range_total
+FROM (VALUES (DATE '2026-01-01', 10), (DATE '2026-01-02', 20), (DATE '2026-01-02', 5), (DATE '2026-01-03', 1)) AS t(d, amount);` },
+    { label: 'Running total for one person', sql: `SELECT order_date, total_amount,
+       sum(total_amount) OVER (PARTITION BY person_id ORDER BY order_date, order_id
+                               ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total
+FROM spend_orders
+WHERE person_id = (SELECT person_id FROM spend_orders GROUP BY person_id ORDER BY count(*) DESC, person_id LIMIT 1)
+ORDER BY order_date, order_id;` }
+  ],
+  exercises: [
+    { prompt: 'Every spend order with its person\'s running total in date order (tie-break on <code>order_id</code>, ROWS frame): <code>order_id</code>, <code>running_total</code>.',
+      hint: 'PARTITION BY person_id ORDER BY order_date, order_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW.',
+      solution: `SELECT order_id,
+       sum(total_amount) OVER (PARTITION BY person_id ORDER BY order_date, order_id
+                               ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total
+FROM spend_orders;` },
+    { prompt: 'Number each person\'s orders 1, 2, 3… in date order (tie-break on <code>order_id</code>): <code>order_id</code>, <code>order_number</code>.',
+      hint: 'row_number() OVER (PARTITION BY person_id ORDER BY order_date, order_id).',
+      solution: `SELECT order_id,
+       row_number() OVER (PARTITION BY person_id ORDER BY order_date, order_id) AS order_number
+FROM spend_orders;` }
+  ]
+},
+{
+  id: 'ranking', group: 'The Monday report', title: 'Rankings, top-N and LAG',
+  lab: 'The top-100 with RANK (ADR-004), filtered in a CTE.',
+  setup: REPORT_SETUP,
+  idea: `
+<table class="mini"><tr><th>Scores</th><th>ROW_NUMBER</th><th>RANK</th><th>DENSE_RANK</th></tr>
+<tr><td>90, 90, 80</td><td>1, 2, 3</td><td>1, 1, 3</td><td>1, 1, 2</td></tr></table>
+<p><code>ROW_NUMBER</code> never ties (it breaks ties by chance). <code>RANK</code> lets ties share a place and then skips. <code>DENSE_RANK</code> shares without skipping. The lab used <code>RANK</code> so nobody equally good is cut by chance.</p>
+<p>A window function can't go in <code>WHERE</code> (it runs after WHERE). To keep the top 100, compute the rank in a CTE, then filter it.</p>
+<p><code>lag(x) OVER (…)</code> reads the previous row's value; <code>lead(x)</code> reads the next one.</p>`,
+  examples: [
+    { label: 'The three ranking functions on a tie', sql: `SELECT name, score,
+       row_number() OVER (ORDER BY score DESC) AS row_num,
+       rank()       OVER (ORDER BY score DESC) AS rnk,
+       dense_rank() OVER (ORDER BY score DESC) AS dense
+FROM (VALUES ('Ama', 90), ('Kofi', 90), ('Esi', 80)) AS t(name, score);` },
+    { label: 'Top 5 people by spend, filtered in a CTE', sql: `WITH ranked AS (
+  SELECT person_id, sum(total_amount) AS total_spent,
+         rank() OVER (ORDER BY sum(total_amount) DESC) AS spend_rank
+  FROM spend_orders
+  GROUP BY person_id
+)
+SELECT * FROM ranked WHERE spend_rank <= 5 ORDER BY spend_rank;` }
+  ],
+  exercises: [
+    { prompt: 'The top 10 people by total spend using <code>RANK</code>, filtered in a CTE: <code>person_id</code>, <code>total_spent</code>, <code>spend_rank</code>.',
+      hint: 'GROUP BY person_id with rank() OVER (ORDER BY sum(total_amount) DESC) inside WITH, then WHERE spend_rank <= 10.',
+      solution: `WITH ranked AS (
+  SELECT person_id, sum(total_amount) AS total_spent,
+         rank() OVER (ORDER BY sum(total_amount) DESC) AS spend_rank
+  FROM spend_orders
+  GROUP BY person_id
+)
+SELECT person_id, total_spent, spend_rank FROM ranked WHERE spend_rank <= 10;` },
+    { prompt: 'Days since the same person\'s previous order (NULL for their first): <code>order_id</code>, <code>days_since_prev</code>. Order by <code>order_date, order_id</code> within each person.',
+      hint: 'order_date::date - lag(order_date::date) OVER (PARTITION BY person_id ORDER BY order_date, order_id).',
+      solution: `SELECT order_id,
+       order_date::date - lag(order_date::date) OVER (PARTITION BY person_id ORDER BY order_date, order_id) AS days_since_prev
+FROM spend_orders;` }
+  ]
+},
+{
+  id: 'ctes', group: 'The Monday report', title: 'CTEs: naming the steps',
+  lab: 'Readable report logic; the lab\'s customer summary is a CTE plus a rank.',
+  setup: REPORT_SETUP,
+  idea: `
+<p>A <b>CTE</b> (<code>WITH name AS (…)</code>) is a temporary named question that lives for one query. Chaining them turns a deeply nested query into steps that read top to bottom:</p>
+<pre>WITH step_one AS (…),
+     step_two AS (SELECT … FROM step_one …)
+SELECT … FROM step_two;</pre>
+<p>A view keeps the question permanently; a CTE throws it away when the query ends. The recursive kind (next group) can only be written as a CTE.</p>`,
+  examples: [
+    { label: 'Two named steps', sql: `WITH per_person AS (
+  SELECT person_id, sum(total_amount) AS total_spent, count(*) AS orders
+  FROM spend_orders
+  GROUP BY person_id
+),
+big_spenders AS (
+  SELECT * FROM per_person WHERE total_spent > 20000
+)
+SELECT count(*) AS big_spenders, round(avg(orders), 1) AS avg_orders
+FROM big_spenders;` }
+  ],
+  exercises: [
+    { prompt: 'Using <code>WITH</code>: spend per clean city (<code>lower(trim(city))</code>, joining <code>spend_orders</code> → <code>customers</code> on <code>person_id = customer_id</code>), then keep only cities above the average city spend: <code>clean_city</code>, <code>spend</code>.',
+      hint: 'Step 1: GROUP BY clean city. Step 2: WHERE spend > (SELECT avg(spend) FROM step_1).',
+      solution: `WITH city_spend AS (
+  SELECT lower(trim(c.city)) AS clean_city, sum(so.total_amount) AS spend
+  FROM spend_orders so
+  JOIN customers c ON c.customer_id = so.person_id
+  GROUP BY 1
+)
+SELECT clean_city, spend
+FROM city_spend
+WHERE spend > (SELECT avg(spend) FROM city_spend);` }
+  ]
+},
+
+// ------------------------------------------------------------------ CATEGORY TREE
+{
+  id: 'recursive', group: 'Category tree', title: 'Recursive CTEs: walking a tree',
+  lab: 'sql/06_category_rollup.sql; "don\'t hard-code how deep the tree goes".',
+  idea: `
+<p><code>categories.parent_id</code> is "the category I live inside". A tree of unknown depth needs a query that repeats until there is nothing left:</p>
+<pre>WITH RECURSIVE walk AS (
+  SELECT … FROM categories WHERE parent_id IS NULL      -- start question
+  UNION ALL
+  SELECT c.… FROM categories c
+  JOIN walk w ON c.parent_id = w.category_id            -- every-round question
+)
+SELECT * FROM walk;</pre>
+<p>Round 1 finds the children of the top categories, round 2 their children, and so on. It stops by itself when a round finds nothing. Inside the round, <code>w</code> is the <b>parent row</b>, so <code>w.depth + 1</code> is the child's depth and <code>w.path || ' &gt; ' || c.category_name</code> its full path.</p>`,
+  examples: [
+    { label: 'The top categories (the start question on its own)', sql: `SELECT category_id, category_name FROM categories WHERE parent_id IS NULL;` },
+    { label: 'Walk the whole tree with depth', sql: `WITH RECURSIVE walk AS (
+  SELECT category_id, category_name, 1 AS depth
+  FROM categories WHERE parent_id IS NULL
+  UNION ALL
+  SELECT c.category_id, c.category_name, w.depth + 1
+  FROM categories c
+  JOIN walk w ON c.parent_id = w.category_id
+)
+SELECT * FROM walk ORDER BY depth, category_name;` }
+  ],
+  exercises: [
+    { prompt: 'Every category reachable from a top category, with its depth (top = 1): <code>category_id</code>, <code>depth</code>.',
+      hint: 'Start with 1 AS depth; each round adds w.depth + 1.',
+      solution: `WITH RECURSIVE walk AS (
+  SELECT category_id, 1 AS depth FROM categories WHERE parent_id IS NULL
+  UNION ALL
+  SELECT c.category_id, w.depth + 1 FROM categories c JOIN walk w ON c.parent_id = w.category_id
+)
+SELECT category_id, depth FROM walk;` },
+    { prompt: 'The full path of every reachable category, like <code>Electronics &gt; Phones &gt; Phone Accessories &gt; Cases</code>: <code>category_id</code>, <code>full_path</code>.',
+      hint: "Start with category_name::text AS full_path; each round adds w.full_path || ' > ' || c.category_name.",
+      solution: `WITH RECURSIVE walk AS (
+  SELECT category_id, category_name::text AS full_path FROM categories WHERE parent_id IS NULL
+  UNION ALL
+  SELECT c.category_id, w.full_path || ' > ' || c.category_name
+  FROM categories c JOIN walk w ON c.parent_id = w.category_id
+)
+SELECT category_id, full_path FROM walk;` }
+  ]
+},
+{
+  id: 'rollup', group: 'Category tree', title: 'Loop guards and the low-stock rollup',
+  lab: 'The CYCLE guard, unreachable categories (F-12), and the 1,410 + 2 + 0 + 12 = 1,424 proof.',
+  idea: `
+<p>The data has a loop: Promotions and Seasonal Promotions are each other's parent. A recursive query started from them would go round <b>forever</b>, with no error. The guard:</p>
+<pre>WITH RECURSIVE walk AS (…)
+CYCLE category_id SET is_cycle USING walk_path
+SELECT … FROM walk WHERE NOT is_cycle;</pre>
+<p>It remembers the path walked and stops when a category comes up twice.</p>
+<p>For a rollup, carry the <b>family name</b> down the tree (start: <code>category_name AS top</code>; every round: <code>w.top</code>, copied unchanged). Then join products and <code>GROUP BY top</code>. Prove no double counting: the families' counts must add up to the total.</p>`,
+  examples: [
+    { label: 'Start from EVERY category, with the guard (safe even with the loop)', sql: `WITH RECURSIVE walk AS (
+  SELECT category_id AS start_id, category_id FROM categories
+  UNION ALL
+  SELECT w.start_id, c.category_id FROM categories c JOIN walk w ON c.parent_id = w.category_id
+) CYCLE category_id SET is_cycle USING walk_path
+SELECT start_id, count(*) AS categories_at_or_below
+FROM walk WHERE NOT is_cycle
+GROUP BY start_id
+ORDER BY categories_at_or_below DESC
+LIMIT 8;` }
+  ],
+  exercises: [
+    { prompt: 'Categories that <b>cannot</b> be reached by walking down from a top category: <code>category_id</code>, <code>category_name</code>.',
+      hint: 'WHERE category_id NOT IN (the recursive walk from the top). The walk never contains NULL, so NOT IN is safe here.',
+      solution: `SELECT category_id, category_name
+FROM categories
+WHERE category_id NOT IN (
+  WITH RECURSIVE walk AS (
+    SELECT category_id FROM categories WHERE parent_id IS NULL
+    UNION ALL
+    SELECT c.category_id FROM categories c JOIN walk w ON c.parent_id = w.category_id
+  )
+  SELECT category_id FROM walk
+);` },
+    { prompt: 'Low-stock rollup: for each top-level category that has any, the number of products with fewer than 5 units in it <b>or anywhere below it</b>: <code>family</code>, <code>low_stock</code>.',
+      hint: 'Carry category_name AS top down the walk (rounds copy w.top), JOIN products ON category_id, WHERE stock_quantity < 5, GROUP BY top.',
+      solution: `WITH RECURSIVE walk AS (
+  SELECT category_id, category_name AS top FROM categories WHERE parent_id IS NULL
+  UNION ALL
+  SELECT c.category_id, w.top FROM categories c JOIN walk w ON c.parent_id = w.category_id
+)
+SELECT w.top AS family, count(*) AS low_stock
+FROM walk w
+JOIN products p ON p.category_id = w.category_id
+WHERE p.stock_quantity < 5
+GROUP BY w.top;` },
+    { type: 'quiz', prompt: 'Why can\'t the lab simply join <code>categories</code> to itself four times?',
+      options: ['Four joins are too slow', 'It silently stops counting the day marketing adds a fifth level', 'PostgreSQL limits a query to three joins', 'It would double count the loop'],
+      answer: 1, explain: 'The brief forbids hard-coding the depth. A recursive walk does one more round by itself when a level is added.' }
+  ]
+},
+
+// ------------------------------------------------------------------ CORRECT UNDER LOAD
+{
+  id: 'transactions', group: 'Correct under load', title: 'Transactions: all or nothing',
+  lab: 'place_order runs as one transaction; every test file uses BEGIN … ROLLBACK.',
+  idea: `
+<p>A <b>transaction</b> groups steps so they all happen or none do.</p>
+<ul>
+<li><code>BEGIN;</code> starts it, <code>COMMIT;</code> saves it, <code>ROLLBACK;</code> cancels everything since BEGIN.</li>
+<li>Until COMMIT, other users don't see your changes.</li>
+<li><code>SAVEPOINT name;</code> marks a point you can go back to with <code>ROLLBACK TO SAVEPOINT name;</code> without cancelling everything.</li>
+</ul>
+<p>In <code>place_order</code>, the stock decrement, the log row, the order and its line are one transaction, so there is never an order without its stock movement.</p>
+<p>Note: if any statement fails, this playground rolls back the whole open transaction for you.</p>`,
+  examples: [
+    { label: 'Change stock, look, cancel, look again', sql: `BEGIN;
+UPDATE products SET stock_quantity = stock_quantity + 100 WHERE product_id = 5001;
+SELECT 'inside the transaction' AS moment, stock_quantity FROM products WHERE product_id = 5001;
+ROLLBACK;
+SELECT 'after ROLLBACK' AS moment, stock_quantity FROM products WHERE product_id = 5001;` },
+    { label: 'A savepoint undoes only part of the work', sql: `BEGIN;
+SELECT stock_quantity AS at_start FROM products WHERE product_id = 5001;
+UPDATE products SET stock_quantity = stock_quantity + 1 WHERE product_id = 5001;
+SAVEPOINT before_big_change;
+UPDATE products SET stock_quantity = stock_quantity + 1000 WHERE product_id = 5001;
+ROLLBACK TO SAVEPOINT before_big_change;
+SELECT stock_quantity AS plus_one_only FROM products WHERE product_id = 5001;
+ROLLBACK;` }
+  ],
+  exercises: [
+    { prompt: 'In one script: start a transaction, add 10 to the stock of product <code>5001</code>, then <b>cancel</b> it so nothing changes. End with <code>SELECT stock_quantity FROM products WHERE product_id = 5001;</code>',
+      hint: 'BEGIN; UPDATE …; ROLLBACK; then the SELECT.',
+      solution: `BEGIN;
+UPDATE products SET stock_quantity = stock_quantity + 10 WHERE product_id = 5001;
+ROLLBACK;
+SELECT stock_quantity FROM products WHERE product_id = 5001;` }
+  ]
+},
+{
+  id: 'overselling', group: 'Correct under load', title: 'Overselling, locks and the fix',
+  lab: 'Nana\'s requirement 1 and ADR-001; race_test.py.',
+  widget: 'race',
+  idea: `
+<p><b>The bug (a "lost update"):</b> two buyers both <i>look</i> at the stock (1) before either <i>buys</i>, so both buy. Each was right alone; the gap between looking and buying is the problem.</p>
+<p><b>Three ways to close the gap</b> (step through them below):</p>
+<ul>
+<li><b>Check-and-take in one statement</b> (the lab's choice): <code>UPDATE … SET stock = stock - 1 WHERE id = … AND stock &gt;= 1</code>. PostgreSQL locks the row while updating; a second buyer waits, then re-checks the <i>current</i> row, finds 0 and changes nothing.</li>
+<li><b><code>SELECT … FOR UPDATE</code></b>: take the row's lock while reading; others wait until you commit. Same lock, one more statement. Best for multi-item orders, locking in product-id order to avoid deadlocks.</li>
+<li><b><code>SERIALIZABLE</code> + retry</b>: PostgreSQL aborts one of two colliding buyers with an error you must retry. In a flash sale almost everyone collides, so you get retry storms.</li>
+</ul>
+<p><b>Triggers alone don't fix it:</b> each buyer fires its own trigger in its own transaction, and neither sees the other's unfinished sale. <b>Deadlock:</b> A holds row 1 and wants row 2 while B holds row 2 and wants row 1; PostgreSQL kills one (SQLSTATE 40P01). Lock in the same order to avoid it.</p>
+<p>This playground has one connection, so the two buyers are simulated. The statements below are real.</p>`,
+  examples: [
+    { label: 'Check-and-take: the first succeeds, the second changes nothing', sql: `BEGIN;
+UPDATE products SET stock_quantity = 1 WHERE product_id = 5003;
+UPDATE products SET stock_quantity = stock_quantity - 1
+WHERE product_id = 5003 AND stock_quantity >= 1
+RETURNING 'buyer A got it' AS result, stock_quantity;
+UPDATE products SET stock_quantity = stock_quantity - 1
+WHERE product_id = 5003 AND stock_quantity >= 1
+RETURNING 'buyer B got it' AS result, stock_quantity;
+SELECT 'stock now' AS result, stock_quantity FROM products WHERE product_id = 5003;
+ROLLBACK;` }
+  ],
+  exercises: [
+    { prompt: 'Write the check-and-take for product <code>5004</code>: reduce its stock by <b>3</b> only if at least 3 are available, returning <code>stock_quantity</code>. Wrap it in <code>BEGIN; … ROLLBACK;</code> so nothing really changes.',
+      hint: 'UPDATE products SET stock_quantity = stock_quantity - 3 WHERE product_id = 5004 AND stock_quantity >= 3 RETURNING stock_quantity;',
+      solution: `BEGIN;
+UPDATE products SET stock_quantity = stock_quantity - 3
+WHERE product_id = 5004 AND stock_quantity >= 3
+RETURNING stock_quantity;
+ROLLBACK;` },
+    { type: 'quiz', prompt: 'Would a trigger alone have stopped two buyers taking the last unit?',
+      options: ['Yes, a trigger runs for every writer', 'No: each buyer fires its own trigger in its own transaction and neither sees the other\'s unfinished sale', 'Yes, if it is a BEFORE trigger', 'No, because triggers cannot update stock'],
+      answer: 1, explain: 'A trigger is great for the audit trail (it can\'t be forgotten), but it does not make the second buyer wait and look again. A lock does.' },
+    { type: 'quiz', prompt: 'Why did the lab reject SERIALIZABLE for the flash sale?',
+      options: ['It is not available in PostgreSQL 18', 'Colliding buyers are aborted with errors that must be retried, causing retry storms at the busiest moment', 'It oversells', 'It needs a bigger server'],
+      answer: 1, explain: 'It prevents the oversell, but by aborting. 400 buyers on one product means most attempts abort and retry, and an un-retried error fails race_test.py.' },
+    { type: 'quiz', prompt: 'Race test 2 fires 400 buyers at once. What has to be true of the server before your function even runs?',
+      options: ['It needs SERIALIZABLE isolation', 'max_connections must allow 400+ connections (the lab used 500; the default is 100)', 'It needs an index on products', 'It needs a trigger'],
+      answer: 1, explain: 'With the default 100, 300 buyers are refused at the door and the test times out with a message that says nothing about connections.' }
+  ]
+},
+{
+  id: 'functions', group: 'Correct under load', title: 'PL/pgSQL functions',
+  lab: 'place_order in sql/04_place_order.sql.',
+  idea: `
+<p>A <b>function</b> packs several steps into one call that runs inside the database, as one transaction.</p>
+<pre>CREATE OR REPLACE FUNCTION name(p_input int)
+RETURNS TABLE (success boolean, message text)
+LANGUAGE plpgsql AS $$
+DECLARE v_box int;          -- scratch boxes
+BEGIN
+  IF … THEN
+    RETURN QUERY SELECT false, 'some answer';   -- give back a row
+    RETURN;                                      -- and stop
+  END IF;
+  UPDATE …;
+  IF NOT FOUND THEN …                            -- the UPDATE changed no row
+END $$;</pre>
+<p><code>p_</code> = input, <code>v_</code> = variable, <code>$$ … $$</code> = quotes around the body. <code>EXCEPTION WHEN … THEN</code> catches an error and turns it into an answer. Call it with <code>SELECT * FROM name(…);</code>.</p>`,
+  examples: [
+    { label: 'A small function that answers in rows', sql: `CREATE OR REPLACE FUNCTION stock_status(p_product_id int)
+RETURNS TABLE (product_id int, status text)
+LANGUAGE plpgsql AS $$
+DECLARE v_stock int;
+BEGIN
+  SELECT p.stock_quantity INTO v_stock FROM products p WHERE p.product_id = p_product_id;
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT p_product_id, 'no such product';
+    RETURN;
+  END IF;
+  RETURN QUERY SELECT p_product_id, CASE WHEN v_stock <= 0 THEN 'out of stock' ELSE v_stock || ' left' END;
+END $$;
+SELECT * FROM stock_status(5001)
+UNION ALL SELECT * FROM stock_status(-1);` }
+  ],
+  exercises: [
+    { prompt: 'Write <code>my_place_order(p_product_id int, p_quantity int) RETURNS TABLE (success boolean, message text)</code>. It reduces stock with a check-and-take <code>UPDATE</code>; if no row changed it returns <code>false, \'out of stock\'</code>, otherwise <code>true, \'order placed\'</code>. (The real lab version also creates the order, its line and the log row.)',
+      hint: "UPDATE products SET stock_quantity = stock_quantity - p_quantity WHERE product_id = p_product_id AND stock_quantity >= p_quantity; IF NOT FOUND THEN RETURN QUERY SELECT false, 'out of stock'; RETURN; END IF;",
+      solution: `CREATE OR REPLACE FUNCTION my_place_order(p_product_id int, p_quantity int)
+RETURNS TABLE (success boolean, message text)
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE products
+  SET stock_quantity = stock_quantity - p_quantity
+  WHERE product_id = p_product_id
+    AND stock_quantity >= p_quantity;
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, 'out of stock';
+    RETURN;
+  END IF;
+  RETURN QUERY SELECT true, 'order placed';
+END $$;`,
+      check: `BEGIN;
+UPDATE products SET stock_quantity = 1 WHERE product_id = 5005;
+CREATE TEMP TABLE gym_r AS SELECT 1 AS n, * FROM my_place_order(5005, 1);
+INSERT INTO gym_r SELECT 2, * FROM my_place_order(5005, 1);
+SELECT (SELECT success FROM gym_r WHERE n = 1)
+   AND NOT (SELECT success FROM gym_r WHERE n = 2)
+   AND (SELECT message FROM gym_r WHERE n = 2) ILIKE '%out of stock%'
+   AND (SELECT stock_quantity FROM products WHERE product_id = 5005) = 0 AS ok;
+ROLLBACK;` },
+    { prompt: 'Improve <code>my_place_order</code>: a quantity below 1 must return <code>false</code> with a message containing <code>quantity</code>, <b>without</b> touching the stock. (Use <code>CREATE OR REPLACE</code> again.)',
+      hint: "Put IF p_quantity IS NULL OR p_quantity < 1 THEN RETURN QUERY SELECT false, 'refused: quantity must be at least 1'; RETURN; END IF; before the UPDATE.",
+      solution: `CREATE OR REPLACE FUNCTION my_place_order(p_product_id int, p_quantity int)
+RETURNS TABLE (success boolean, message text)
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF p_quantity IS NULL OR p_quantity < 1 THEN
+    RETURN QUERY SELECT false, 'refused: quantity must be at least 1';
+    RETURN;
+  END IF;
+  UPDATE products
+  SET stock_quantity = stock_quantity - p_quantity
+  WHERE product_id = p_product_id
+    AND stock_quantity >= p_quantity;
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, 'out of stock';
+    RETURN;
+  END IF;
+  RETURN QUERY SELECT true, 'order placed';
+END $$;`,
+      check: `BEGIN;
+UPDATE products SET stock_quantity = 7 WHERE product_id = 5006;
+CREATE TEMP TABLE gym_q AS SELECT * FROM my_place_order(5006, 0);
+SELECT NOT (SELECT success FROM gym_q)
+   AND (SELECT message FROM gym_q) ILIKE '%quantity%'
+   AND (SELECT stock_quantity FROM products WHERE product_id = 5006) = 7 AS ok;
+ROLLBACK;` }
+  ]
+},
+{
+  id: 'triggers', group: 'Correct under load', title: 'Triggers and the audit trail',
+  lab: 'sql/03_audit_trail.sql: every stock change logged; the log is append-only.',
+  setup: `
+CREATE TABLE IF NOT EXISTS toy_stock (product_id int PRIMARY KEY, stock int);
+CREATE TABLE IF NOT EXISTS toy_log (log_id serial PRIMARY KEY, product_id int, change int, reason text, logged_at timestamptz DEFAULT now());
+INSERT INTO toy_stock VALUES (1, 10), (2, 5) ON CONFLICT DO NOTHING;`,
+  idea: `
+<p>A <b>trigger</b> is code the database runs <b>by itself</b> when something happens to a table. Nobody has to remember to call it, which makes it perfect for "always log it".</p>
+<pre>CREATE TRIGGER name
+AFTER UPDATE OF stock ON toy_stock     -- when
+FOR EACH ROW                           -- once per changed row
+EXECUTE FUNCTION my_trigger_function();</pre>
+<p>Inside the trigger function, <code>OLD</code> is the row before the change and <code>NEW</code> the row after. A <code>BEFORE</code> trigger can refuse a change by raising an error: that is how the lab made the log append-only.</p>
+<p>This lesson uses two small practice tables, <code>toy_stock</code> and <code>toy_log</code>, so the real tables stay clean.</p>`,
+  examples: [
+    { label: 'An audit trigger: every stock change writes a log row', sql: `CREATE OR REPLACE FUNCTION toy_log_change() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.stock IS DISTINCT FROM OLD.stock THEN
+    INSERT INTO toy_log (product_id, change, reason)
+    VALUES (NEW.product_id, NEW.stock - OLD.stock, 'manual_update');
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS toy_stock_audit ON toy_stock;
+CREATE TRIGGER toy_stock_audit AFTER UPDATE OF stock ON toy_stock
+FOR EACH ROW EXECUTE FUNCTION toy_log_change();
+UPDATE toy_stock SET stock = stock - 2 WHERE product_id = 1;
+SELECT * FROM toy_log ORDER BY log_id DESC LIMIT 5;` }
+  ],
+  exercises: [
+    { prompt: 'Make <code>toy_log</code> append-only: create a function and a <code>BEFORE UPDATE</code> trigger named <code>toy_log_no_edit</code> that refuses any update of a log row with an error.',
+      hint: "A trigger function that does RAISE EXCEPTION 'toy_log is append-only'; then CREATE TRIGGER toy_log_no_edit BEFORE UPDATE ON toy_log FOR EACH ROW EXECUTE FUNCTION …;",
+      solution: `CREATE OR REPLACE FUNCTION toy_refuse_edit() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'toy_log is append-only: record a correction instead';
+END $$;
+DROP TRIGGER IF EXISTS toy_log_no_edit ON toy_log;
+CREATE TRIGGER toy_log_no_edit BEFORE UPDATE ON toy_log
+FOR EACH ROW EXECUTE FUNCTION toy_refuse_edit();`,
+      check: `BEGIN;
+INSERT INTO toy_log (product_id, change, reason) VALUES (0, 0, 'check');
+CREATE FUNCTION pg_temp.gym_try_edit() RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE toy_log SET change = change + 1;
+  RETURN false;
+EXCEPTION WHEN OTHERS THEN
+  RETURN true;
+END $$;
+SELECT pg_temp.gym_try_edit()
+   AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'toy_log_no_edit') AS ok;
+ROLLBACK;` },
+    { type: 'quiz', prompt: 'Why did the lab add the new <code>recorded_by</code> column first and set its default afterwards?',
+      options: ['A default can only be set on an empty table', 'So the 282,352 old rows stay empty instead of being stamped with today\'s user', 'To make inserts faster', 'Because PostgreSQL requires it'],
+      answer: 1, explain: 'Adding a column WITH a default fills every existing row with it, claiming knowledge about four years of history that nobody has.' }
+  ]
+},
+
+// ------------------------------------------------------------------ SPEED
+{
+  id: 'explain', group: 'Speed', title: 'EXPLAIN ANALYZE: the query\'s receipt',
+  lab: 'scripts/measure_performance.ps1 and the before/after evidence.',
+  idea: `
+<p><code>EXPLAIN ANALYZE &lt;query&gt;</code> runs the query and prints its plan: the steps it took and how long each took. Read it <b>inside out</b>: the most indented lines run first.</p>
+<ul>
+<li><code>Seq Scan</code>: read every row of the table. Fine for small tables or when most rows are wanted.</li>
+<li><code>Rows Removed by Filter</code>: rows read and thrown away. A big number usually means a missing index.</li>
+<li><code>rows=</code> estimate vs actual: a big gap means the planner was guessing (run <code>ANALYZE</code>).</li>
+<li><code>Execution Time</code> at the bottom: the total.</li>
+</ul>
+<p>The rule: <b>measure, change one thing, measure again</b>, and take the middle of several runs.</p>`,
+  examples: [
+    { label: 'Find one customer\'s orders, before any index', sql: `EXPLAIN ANALYZE
+SELECT order_id, order_date, total_amount FROM orders WHERE customer_id = 17;` },
+    { label: 'A join and a group: read it inside out', sql: `EXPLAIN ANALYZE
+SELECT c.city, count(*)
+FROM orders o JOIN customers c ON c.customer_id = o.customer_id
+GROUP BY c.city;` }
+  ],
+  exercises: [
+    { type: 'quiz', prompt: 'Run the first example. Which step does PostgreSQL use to find customer 17\'s orders (before you create any index)?',
+      options: ['Index Scan', 'Seq Scan with a Filter on customer_id', 'Hash Join', 'Bitmap Heap Scan'],
+      answer: 1, explain: 'With no index on customer_id it must read every order and throw away the rest ("Rows Removed by Filter"). The next lesson fixes that.' },
+    { type: 'quiz', prompt: 'A plan says <code>rows=200</code> (estimated) but <code>actual rows=38095</code>. What is the first thing to try?',
+      options: ['Buy a bigger server', 'Run ANALYZE so the planner has fresh statistics', 'Add more indexes everywhere', 'Rewrite the query as a cursor'],
+      answer: 1, explain: 'Every choice above that step was made on a wrong guess. Fresh statistics are the cheapest fix and take seconds.' }
+  ]
+},
+{
+  id: 'indexes', group: 'Speed', title: 'Indexes, and when they are ignored',
+  lab: 'orders_customer_id_idx: lookups 7.70 → 0.13 ms; inserts about 6% slower.',
+  idea: `
+<p>An <b>index</b> is like a book's index: it jumps to the right rows instead of reading every page.</p>
+<pre>CREATE INDEX idx_name ON orders (customer_id);</pre>
+<ul>
+<li>✅ Finding a few rows gets much faster. ❌ Every insert must update the index too, and it uses disk. Always say both halves.</li>
+<li>The planner <b>ignores</b> an index when the query wants most of the table, when statistics are stale, or when the column is wrapped in a function (<code>lower(email)</code> can't use an index on <code>email</code>; build an <b>expression index</b> on <code>lower(email)</code> instead).</li>
+<li>On a live server use <code>CREATE INDEX CONCURRENTLY</code> so orders keep flowing while it builds. (This in-browser PostgreSQL can't run CONCURRENTLY, so use the plain form here.)</li>
+</ul>`,
+  examples: [
+    { label: 'Create the index, then run the same EXPLAIN again', sql: `CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders (customer_id);
+ANALYZE orders;
+EXPLAIN ANALYZE
+SELECT order_id, order_date, total_amount FROM orders WHERE customer_id = 17;` },
+    { label: 'Ignored on purpose: this wants almost every row', sql: `EXPLAIN ANALYZE SELECT * FROM orders WHERE customer_id > 0;` }
+  ],
+  exercises: [
+    { prompt: 'Create an index named <code>idx_items_product</code> on <code>order_items (product_id)</code>.',
+      hint: 'CREATE INDEX IF NOT EXISTS idx_items_product ON order_items (product_id);',
+      solution: `CREATE INDEX IF NOT EXISTS idx_items_product ON order_items (product_id);`,
+      check: `SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_items_product' AND tablename = 'order_items') AS ok;` },
+    { prompt: 'Create an <b>expression index</b> named <code>idx_customers_email_norm</code> so lookups on <code>lower(trim(email))</code> can use an index.',
+      hint: 'CREATE INDEX IF NOT EXISTS idx_customers_email_norm ON customers (lower(trim(email)));  Note the double brackets.',
+      solution: `CREATE INDEX IF NOT EXISTS idx_customers_email_norm ON customers (lower(trim(email)));`,
+      check: `SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_customers_email_norm' AND indexdef ILIKE '%lower%') AS ok;` },
+    { type: 'quiz', prompt: 'Why does <code>WHERE customer_id &gt; 0</code> still use a Seq Scan even with the index?',
+      options: ['The index is broken', 'It matches almost every row, so reading the table straight through is cheaper', 'Indexes only work with =', 'The planner forgot to ANALYZE'],
+      answer: 1, explain: 'Jumping through the index for nearly every row costs more than one straight read. The planner is right.' }
+  ]
+},
+{
+  id: 'materialized-views', group: 'Speed', title: 'Materialized views: a saved answer',
+  lab: 'ADR-002: monday_* views refreshed by refresh_monday_report(); 447.75 → 3.14 ms.',
+  setup: REPORT_SETUP,
+  idea: `
+<p>A view is a saved <b>question</b>, re-run on every read. A <b>materialized view</b> is a saved <b>answer</b>: computed once, stored, and read instantly, but only as fresh as its last <code>REFRESH</code>.</p>
+<pre>CREATE MATERIALIZED VIEW mv AS SELECT …;
+CREATE UNIQUE INDEX ON mv (key);                 -- needed for CONCURRENTLY
+REFRESH MATERIALIZED VIEW CONCURRENTLY mv;       -- readers keep the old figures meanwhile</pre>
+<p>The trade-off in Nana's words: "The report opens instantly, but shows figures as of the last refresh, early Monday morning."</p>`,
+  examples: [
+    { label: 'Build a stored summary and see staleness', sql: `DROP MATERIALIZED VIEW IF EXISTS mv_person_totals;
+CREATE MATERIALIZED VIEW mv_person_totals AS
+SELECT person_id, sum(total_amount) AS total_spent FROM spend_orders GROUP BY person_id;
+CREATE UNIQUE INDEX ON mv_person_totals (person_id);
+BEGIN;
+UPDATE orders SET total_amount = total_amount + 1000
+WHERE order_id = (SELECT min(order_id) FROM spend_orders);
+SELECT 'live view'   AS source, sum(total_amount) AS total FROM spend_orders
+UNION ALL
+SELECT 'stored view', sum(total_spent) FROM mv_person_totals;
+ROLLBACK;` }
+  ],
+  exercises: [
+    { prompt: 'Create a materialized view <code>my_top_people</code> (<code>person_id</code>, <code>total_spent</code>) from <code>spend_orders</code>, give it a <b>unique index</b> on <code>person_id</code>, then refresh it <b>CONCURRENTLY</b>. Start with <code>DROP MATERIALIZED VIEW IF EXISTS my_top_people;</code>',
+      hint: 'CREATE MATERIALIZED VIEW … AS SELECT person_id, sum(total_amount) … GROUP BY person_id; CREATE UNIQUE INDEX ON my_top_people (person_id); REFRESH MATERIALIZED VIEW CONCURRENTLY my_top_people;',
+      solution: `DROP MATERIALIZED VIEW IF EXISTS my_top_people;
+CREATE MATERIALIZED VIEW my_top_people AS
+SELECT person_id, sum(total_amount) AS total_spent
+FROM spend_orders
+GROUP BY person_id;
+CREATE UNIQUE INDEX ON my_top_people (person_id);
+REFRESH MATERIALIZED VIEW CONCURRENTLY my_top_people;`,
+      check: `SELECT EXISTS (SELECT 1 FROM pg_matviews WHERE matviewname = 'my_top_people')
+   AND EXISTS (SELECT 1 FROM pg_indexes WHERE tablename = 'my_top_people' AND indexdef ILIKE 'CREATE UNIQUE%')
+   AND (SELECT sum(total_spent) FROM my_top_people) = (SELECT sum(total_amount) FROM spend_orders) AS ok;` },
+    { type: 'quiz', prompt: 'What does <code>REFRESH MATERIALIZED VIEW CONCURRENTLY</code> need, and what does it buy?',
+      options: ['Nothing; it is just faster', 'A unique index on the view; readers keep seeing the old figures instead of waiting during the refresh', 'A trigger; it refreshes on every order', 'SERIALIZABLE isolation; it avoids stale data'],
+      answer: 1, explain: 'A plain refresh locks readers out until it finishes. CONCURRENTLY compares old and new rows by the unique key, so reading never stops.' }
+  ]
+},
+
+// ------------------------------------------------------------------ PUTTING IT TOGETHER
+{
+  id: 'challenge', group: 'Putting it together', title: 'Mini-lab challenge',
+  lab: 'Everything at once, the way the lab combined it.',
+  setup: REPORT_SETUP,
+  idea: `
+<p>These combine several concepts in one query, like the lab did. Take your time: write it in named CTE steps, check each step on its own, then join them.</p>
+<p>Tip: run a step alone first (<code>SELECT * FROM step LIMIT 10</code>) before building the next one.</p>`,
+  examples: [],
+  exercises: [
+    { prompt: 'For each <b>top-level</b> category: revenue from order lines (<code>quantity × unit_price</code>, ignoring lines with no price) of products anywhere below it, counting only lines whose order is completed, complete or shipped (any spelling): <code>family</code>, <code>revenue</code>.',
+      hint: 'Recursive walk carrying top → join products → join order_items → join orders with the status filter → GROUP BY top.',
+      solution: `WITH RECURSIVE walk AS (
+  SELECT category_id, category_name AS top FROM categories WHERE parent_id IS NULL
+  UNION ALL
+  SELECT c.category_id, w.top FROM categories c JOIN walk w ON c.parent_id = w.category_id
+)
+SELECT w.top AS family, sum(oi.quantity * oi.unit_price) AS revenue
+FROM walk w
+JOIN products p     ON p.category_id = w.category_id
+JOIN order_items oi ON oi.product_id = p.product_id
+JOIN orders o       ON o.order_id = oi.order_id
+WHERE lower(trim(o.status)) IN ('completed', 'complete', 'shipped')
+  AND oi.unit_price IS NOT NULL
+GROUP BY w.top;` },
+    { prompt: 'Top 3 people by spend <b>in each clean city</b> (<code>lower(trim(city))</code> of the person\'s customer row), with RANK: <code>clean_city</code>, <code>person_id</code>, <code>total_spent</code>, <code>city_rank</code>.',
+      hint: 'CTE 1: total per person with their clean city. CTE 2: rank() OVER (PARTITION BY clean_city ORDER BY total_spent DESC). Then WHERE city_rank <= 3.',
+      solution: `WITH per_person AS (
+  SELECT so.person_id, lower(trim(c.city)) AS clean_city, sum(so.total_amount) AS total_spent
+  FROM spend_orders so
+  JOIN customers c ON c.customer_id = so.person_id
+  GROUP BY so.person_id, lower(trim(c.city))
+),
+ranked AS (
+  SELECT *, rank() OVER (PARTITION BY clean_city ORDER BY total_spent DESC) AS city_rank
+  FROM per_person
+)
+SELECT clean_city, person_id, total_spent, city_rank FROM ranked WHERE city_rank <= 3;` },
+    { prompt: 'The lab\'s improvement: a work list of products whose stock is negative <b>or</b> differs from the sum of their movement log: <code>product_id</code>, <code>stock_quantity</code>, <code>logged_stock</code>.',
+      hint: 'products LEFT JOIN (sum of change_qty per product); WHERE stock < 0 OR stock <> coalesce(logged, 0).',
+      solution: `SELECT p.product_id, p.stock_quantity, coalesce(l.logged, 0) AS logged_stock
+FROM products p
+LEFT JOIN (SELECT product_id, sum(change_qty) AS logged FROM inventory_log GROUP BY product_id) l
+  ON l.product_id = p.product_id
+WHERE p.stock_quantity < 0 OR p.stock_quantity <> coalesce(l.logged, 0);` }
+  ]
+}
+];
+
+if (typeof module !== 'undefined') module.exports = { LESSONS, REPORT_SETUP };
+
+var DATA_SQL = "-- Mini Kloud Kart: a made-up practice copy of the lab's schema, with the same kinds of faults.\n-- Deterministic: built from generate_series and arithmetic, so every reset gives the same data.\nDROP TABLE IF EXISTS order_items, orders, inventory_log, products, customers, categories CASCADE;\n\nCREATE TABLE categories (category_id integer PRIMARY KEY, category_name text, parent_id integer);\nCREATE TABLE products (product_id integer PRIMARY KEY, product_name text, category_id integer,\n                       price numeric(12,2), stock_quantity integer, created_at timestamp);\nCREATE TABLE customers (customer_id integer PRIMARY KEY, full_name text, email text, phone text,\n                        city text, registered_at timestamp);\nCREATE TABLE orders (order_id integer PRIMARY KEY, customer_id integer, order_date timestamp,\n                     status text, total_amount numeric(12,2));\nCREATE TABLE order_items (order_item_id integer PRIMARY KEY, order_id integer, product_id integer,\n                          quantity integer, unit_price numeric(12,2));\nCREATE TABLE inventory_log (log_id integer PRIMARY KEY, product_id integer, change_qty integer,\n                            reason text, created_at timestamp, note text);\n\nINSERT INTO categories VALUES\n (1,'Electronics',NULL),(2,'Fashion',NULL),(3,'Groceries',NULL),(4,'Home Appliances',NULL),\n (10,'Phones',1),(11,'Laptops',1),(12,'TV and Audio',1),\n (20,'Men',2),(21,'Women',2),(30,'Drinks',3),(31,'Snacks',3),(40,'Kitchen',4),(41,'Cleaning',4),\n (100,'Phone Accessories',10),(101,'Smartphones',10),(102,'Feature Phones',10),(110,'Gaming Laptops',11),\n (200,'Shoes',20),(210,'Dresses',21),(300,'Juice',30),(400,'Blenders',40),\n (1000,'Cases',100),(1001,'Chargers',100),(1002,'Power Banks',100),(2000,'Sneakers',200),\n (9001,'Seasonal Promotions',9002),(9002,'Promotions',9001),(9003,'Clearance',8999);\n\n-- 240 products; 4 have no category, 2 sit in the Promotions loop.\nINSERT INTO products (product_id, product_name, category_id, price, stock_quantity, created_at)\nSELECT 5000 + g,\n       (ARRAY['Tecno','Samsung','Itel','HP','Dell','Nike','Adidas','Ceres','Pringles','Binatone','Nasco','Kaba'])[1 + g % 12]\n         || ' ' || coalesce(c.category_name, 'Item') || ' ' || g,\n       cat,\n       round((5 + (g * 37) % 400 + ((g * 13) % 100) / 100.0)::numeric, 2),\n       0,\n       timestamp '2025-06-01' + (g % 60) * interval '1 day'\nFROM (\n  SELECT g,\n         CASE WHEN g % 60 = 0 THEN NULL\n              WHEN g IN (77, 78) THEN 9001\n              ELSE (ARRAY[1000,1001,1002,101,102,110,12,2000,210,300,31,400,41,1000,101,2000])[1 + (g * 7) % 16]\n         END AS cat\n  FROM generate_series(1, 240) g\n) s\nLEFT JOIN categories c ON c.category_id = s.cat;\n\n-- 1,000 customers, then 20 of them registered a second time with a differently written email.\nINSERT INTO customers\nSELECT g,\n       f || ' ' || l,\n       CASE WHEN g % 40 = 0 THEN ' ' ELSE '' END || lower(f || '.' || l || g || '@mail.com'),\n       '+23324' || lpad(((g * 7919) % 10000000)::text, 7, '0'),\n       (ARRAY['Accra','Kumasi','Tema','Takoradi','accra','Cape Coast','ACCRA','Tamale','Lagos','Accra '])[1 + (g * 3) % 10],\n       timestamp '2024-01-01' + (g % 600) * interval '1 day'\nFROM generate_series(1, 1000) g,\nLATERAL (SELECT (ARRAY['Ama','Kofi','Esi','Yaw','Akosua','Kwame','Abena','Kojo','Efua','Kwesi','Adwoa','Fiifi','Afia','Kwabena','Akua','Nana'])[1 + g % 16] AS f,\n                (ARRAY['Mensah','Boateng','Owusu','Asante','Darko','Addo','Osei','Agyeman','Appiah','Quaye','Ofori','Amponsah','Nkrumah','Sarpong','Tetteh','Acheampong'])[1 + (g * 7) % 16] AS l) n;\n\nINSERT INTO customers\nSELECT 1000 + customer_id, full_name,\n       CASE WHEN customer_id % 2 = 0 THEN upper(trim(email)) ELSE trim(email) || ' ' END,\n       phone, city, registered_at + interval '200 days'\nFROM customers WHERE customer_id <= 20;\n\n-- 6,000 orders between Sep 2025 and Aug 2026; some by missing customers, a few dated in 2027.\nINSERT INTO orders (order_id, customer_id, order_date, status, total_amount)\nSELECT 500000 + g,\n       CASE WHEN g % 300 = 0 THEN 99999\n            WHEN g % 97 = 0 THEN 1001 + g % 20\n            ELSE 1 + (g * 7919) % 1000 END,\n       CASE WHEN g % 750 = 1 THEN timestamp '2027-01-01' + (g % 200) * interval '1 day'\n            ELSE timestamp '2025-09-01' + ((g * 37) % 365) * interval '1 day'\n                 + ((g * 5303) % 50400 + 25200) * interval '1 second' END,\n       (ARRAY['completed','completed','Completed','COMPLETED',' completed','complete','shipped','Shipped',\n              'pending','Pending','cancelled','canceled','refunded'])[1 + (g * 11) % 13],\n       0\nFROM generate_series(1, 6000) g;\n\n-- 1 to 3 lines per order, priced at the product's price.\nINSERT INTO order_items (order_item_id, order_id, product_id, quantity, unit_price)\nSELECT 1000000 + row_number() OVER (ORDER BY o.order_id, n),\n       o.order_id, p.product_id, 1 + ((o.order_id + n) % 3), p.price\nFROM orders o\nCROSS JOIN generate_series(1, 3) n\nJOIN products p ON p.product_id = 5001 + ((o.order_id * 31 + n * 17) % 240)\nWHERE n <= 1 + (o.order_id % 3);\n\nUPDATE orders o SET total_amount = s.total\nFROM (SELECT order_id, sum(quantity * unit_price) AS total FROM order_items GROUP BY order_id) s\nWHERE s.order_id = o.order_id;\n\n-- Stock movements: one restock per product, a sale for every completed or shipped line,\n-- plus a few returns, damage, corrections and stock takes.\nCREATE TEMP TABLE sold AS\nSELECT oi.product_id, sum(oi.quantity) AS units\nFROM order_items oi JOIN orders o ON o.order_id = oi.order_id\nWHERE lower(trim(o.status)) IN ('completed', 'complete', 'shipped')\nGROUP BY oi.product_id;\n\nCREATE TEMP TABLE moves (product_id int, change_qty int, reason text, created_at timestamp, note text);\n\nINSERT INTO moves\nSELECT p.product_id,\n       greatest(coalesce(s.units, 0) + ((p.product_id * 7) % 41) - 3, 0),\n       'restock', timestamp '2025-08-01', NULL\nFROM products p LEFT JOIN sold s ON s.product_id = p.product_id;\n\nINSERT INTO moves\nSELECT oi.product_id, -oi.quantity, 'sale', o.order_date, NULL\nFROM order_items oi JOIN orders o ON o.order_id = oi.order_id\nWHERE lower(trim(o.status)) IN ('completed', 'complete', 'shipped');\n\nINSERT INTO moves SELECT 5001 + (g * 13) % 240, 1, 'return', timestamp '2026-02-01' + g * interval '1 day', NULL FROM generate_series(1, 30) g;\nINSERT INTO moves SELECT 5001 + (g * 29) % 240, -1, 'damage', timestamp '2026-03-01' + g * interval '1 day', NULL FROM generate_series(1, 20) g;\nINSERT INTO moves SELECT 5001 + (g * 41) % 240, (g % 3) - 1, 'correction', timestamp '2026-04-01' + g * interval '1 day',\n       (ARRAY['counted by hand','POS mismatch','see WhatsApp msg', NULL])[1 + g % 4] FROM generate_series(1, 18) g;\nINSERT INTO moves SELECT 5001 + (g * 53) % 240, 0, 'stock_take', timestamp '2026-05-01' + g * interval '1 day', NULL FROM generate_series(1, 15) g;\nINSERT INTO moves SELECT 5001 + (g * 61) % 240, -1, 'sale', timestamp '2027-02-01' + g * interval '1 day', NULL FROM generate_series(1, 5) g;\n\nINSERT INTO inventory_log (log_id, product_id, change_qty, reason, created_at, note)\nSELECT 900000 + row_number() OVER (ORDER BY created_at, product_id, reason), product_id, change_qty, reason, created_at, note\nFROM moves;\n\n-- Movements for products that were deleted long ago.\nINSERT INTO inventory_log\nSELECT 990000 + g, 4990 + g % 3, -1, 'sale', timestamp '2025-10-01' + g * interval '1 day', NULL FROM generate_series(1, 12) g;\n\n-- Stock = the sum of every movement ...\nUPDATE products p SET stock_quantity = s.total\nFROM (SELECT product_id, sum(change_qty) AS total FROM inventory_log GROUP BY product_id) s\nWHERE s.product_id = p.product_id;\n\n-- ... except where someone edited it by hand without logging (the lab's F-02).\nUPDATE products SET stock_quantity = stock_quantity + ((product_id % 5) - 2) * 3\nWHERE product_id % 23 = 0 AND product_id % 5 <> 2;\n\n-- Faults planted in order lines AFTER the totals were computed (the lab's F-04, F-05, F-08, F-10).\nUPDATE order_items SET quantity = 9999 WHERE order_item_id IN (1000100, 1000500);\nUPDATE order_items SET quantity = 999  WHERE order_item_id IN (1000900, 1001300);\nUPDATE order_items SET unit_price = NULL WHERE order_item_id % 500 = 7;\nUPDATE order_items SET unit_price = 0    WHERE order_item_id % 600 = 11;\nINSERT INTO order_items SELECT order_item_id + 1000000, order_id, product_id, quantity, unit_price\nFROM order_items WHERE order_item_id % 480 = 3;\nINSERT INTO order_items SELECT 3000000 + g, 900000 + g, 5001 + (g * 7) % 240, 1, 50.00 FROM generate_series(1, 30) g;\n\nDROP TABLE sold, moves;\nANALYZE;\n";
+</script>
+<script type="module">
+import { PGlite } from 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.3.16/dist/index.js';
+
+const STORE_KEY = 'kk-sql-gym-v1';
+const MAX_ROWS = 200;            // result rows drawn per table; the count says how many exist
+const DRAFT_SAVE_MS = 400;       // pause before an edited draft is saved
+
+let db = null;
+let engine = null;               // { wasmModule, fsBundle } kept for resets
+let busy = false;
+let currentId = null;
+
+// ------------------------------------------------------------------ saved progress (this browser only)
+function loadStore() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || { done: {}, drafts: {} }; }
+  catch { return { done: {}, drafts: {} }; }
+}
+const store = loadStore();
+function saveStore() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {} }
+
+// ------------------------------------------------------------------ helpers
+const $ = (sel, el = document) => el.querySelector(sel);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const lessonById = (id) => LESSONS.find(l => l.id === id);
+const exKey = (lessonId, i) => lessonId + ':' + i;
+
+function setStatus(kind, text) {
+  const s = $('#status');
+  s.className = 'status ' + kind;
+  $('#status-text').textContent = text;
+}
+
+function fmt(v) {
+  if (v === null || v === undefined) return null;
+  if (v instanceof Date) {
+    const iso = v.toISOString();
+    return iso.endsWith('T00:00:00.000Z') ? iso.slice(0, 10) : iso.slice(0, 19).replace('T', ' ');
+  }
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+}
+// Values compared in a "Check answer": numbers to 2 decimals, dates to text, nulls marked.
+function norm(v) {
+  if (v === null || v === undefined) return '∅';
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === 'boolean') return v ? 't' : 'f';
+  const s = String(v);
+  if (typeof v === 'number' || /^-?\d+(\.\d+)?$/.test(s)) return String(Math.round(Number(s) * 100) / 100);
+  return s;
+}
+
+// ------------------------------------------------------------------ the database
+async function startEngine() {
+  setStatus('', 'Downloading PostgreSQL (about 13 MB, first time only)…');
+  // The engine's file-system bundle is served under a .wasm name only because artifacts don't
+  // serve .data files; it is read as raw bytes, never compiled.
+  const [wasmRes, dataRes] = await Promise.all([fetch('pglite.wasm'), fetch('pglite-fs.wasm')]);
+  if (!wasmRes.ok || !dataRes.ok) throw new Error('Could not download the database engine files.');
+  const wasmModule = await WebAssembly.compile(await wasmRes.arrayBuffer());
+  const fsBundle = await dataRes.blob();
+  engine = { wasmModule, fsBundle };
+}
+async function freshDatabase() {
+  setStatus('', 'Loading the practice data…');
+  if (db) { try { await db.close(); } catch {} }
+  db = await PGlite.create({ wasmModule: engine.wasmModule, fsBundle: engine.fsBundle });
+  await db.exec(DATA_SQL);
+  const v = await db.query('SHOW server_version');
+  setStatus('ready', 'Ready · PostgreSQL ' + v.rows[0].server_version);
+}
+async function runSQL(sql) {
+  const t0 = performance.now();
+  try {
+    const results = await db.exec(sql);
+    return { results, ms: performance.now() - t0 };
+  } catch (e) {
+    let rolledBack = false;
+    try { await db.exec('ROLLBACK'); rolledBack = true; } catch {}
+    return { error: e, ms: performance.now() - t0, rolledBack };
+  }
+}
+const lastWithFields = (results) => [...(results || [])].reverse().find(r => r.fields && r.fields.length);
+async function runLessonSetup(lesson) {
+  if (!lesson || !lesson.setup || !db) return;
+  const r = await runSQL(lesson.setup);
+  if (r.error) console.warn('setup', lesson.id, r.error);
+}
+
+// ------------------------------------------------------------------ result drawing
+function tipFor(message) {
+  const m = message.toLowerCase();
+  if (m.includes('does not exist') && m.includes('column')) return 'Check the column name: click Tables to see every column.';
+  if (m.includes('does not exist') && m.includes('relation')) return 'That table or view does not exist yet. Check the name, or run the earlier step that creates it.';
+  if (m.includes('already exists')) return 'It already exists. Use CREATE OR REPLACE, or start with DROP … IF EXISTS.';
+  if (m.includes('syntax error')) return 'Look just before the word named in the message: a missing comma, bracket or keyword is the usual cause.';
+  if (m.includes('must appear in the group by')) return 'Every column outside an aggregate must be in GROUP BY.';
+  if (m.includes('violates check constraint')) return 'A rule refused this change. In this course that usually means the rule is working.';
+  if (m.includes('window functions are not allowed in where')) return 'Compute the window function in a CTE first, then filter it in the outer query.';
+  return '';
+}
+function renderResult(out, r) {
+  out.innerHTML = '';
+  if (r.error) {
+    const tip = tipFor(r.error.message || '');
+    out.insertAdjacentHTML('beforeend', `<div class="msg err"><b>Error:</b> ${esc(r.error.message)}${tip ? `<pre>${esc(tip)}</pre>` : ''}${r.rolledBack ? '<pre>Any open transaction was rolled back.</pre>' : ''}</div>`);
+    return;
+  }
+  const sets = (r.results || []).filter(x => x.fields && x.fields.length);
+  if (!sets.length) {
+    const changed = (r.results || []).reduce((n, x) => n + (x.affectedRows || 0), 0);
+    out.insertAdjacentHTML('beforeend', `<div class="msg info">Done${changed ? ` · ${changed} row(s) changed` : ''} · ${r.ms.toFixed(0)} ms</div>`);
+    return;
+  }
+  for (const set of sets) {
+    const cols = set.fields.map(f => f.name);
+    const rows = set.rows.slice(0, MAX_ROWS);
+    let html = '<div class="res-wrap"><table class="res"><thead><tr>' + cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
+    for (const row of rows) {
+      html += '<tr>' + cols.map(c => { const v = fmt(row[c]); return v === null ? '<td class="null">NULL</td>' : `<td>${esc(v)}</td>`; }).join('') + '</tr>';
+    }
+    html += '</tbody></table></div>';
+    const more = set.rows.length > MAX_ROWS ? ` (showing the first ${MAX_ROWS})` : '';
+    html += `<div class="meta">${set.rows.length} row${set.rows.length === 1 ? '' : 's'}${more} · ${r.ms.toFixed(0)} ms</div>`;
+    out.insertAdjacentHTML('beforeend', html);
+  }
+}
+
+// ------------------------------------------------------------------ editors
+function makeEditor(value, key) {
+  const ta = document.createElement('textarea');
+  ta.className = 'editor';
+  ta.spellcheck = false;
+  ta.value = value;
+  if (key) ta.id = 'ed-' + key.replace(/[^a-z0-9]/gi, '-');
+  ta.rows = Math.min(18, Math.max(4, value.split('\n').length + 1));
+  let timer = null;
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') { e.preventDefault(); const s = ta.selectionStart; ta.setRangeText('  ', s, ta.selectionEnd, 'end'); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ta.dispatchEvent(new CustomEvent('run')); }
+  });
+  if (key) ta.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { store.drafts[key] = ta.value; saveStore(); }, DRAFT_SAVE_MS);
+  });
+  return ta;
+}
+async function guarded(button, fn) {
+  if (!db) { return; }
+  if (busy) return;
+  busy = true; button.disabled = true;
+  try { await fn(); } finally { busy = false; button.disabled = false; }
+}
+function runBlock(sql, key) {
+  const wrap = document.createElement('div');
+  wrap.className = 'out';
+  const ed = makeEditor(sql, key);
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  const run = document.createElement('button');
+  run.className = 'btn primary'; run.textContent = 'Run';
+  actions.append(run);
+  actions.insertAdjacentHTML('beforeend', '<span class="kbd">Ctrl + Enter runs</span>');
+  const out = document.createElement('div'); out.className = 'out';
+  const go = () => guarded(run, async () => renderResult(out, await runSQL(ed.value)));
+  run.addEventListener('click', go);
+  ed.addEventListener('run', go);
+  wrap.append(ed, actions, out);
+  return wrap;
+}
+
+// ------------------------------------------------------------------ checking answers
+function compareSets(user, expected, ordered) {
+  if (!user) return { ok: false, why: 'Your query returned no table of results. Make the last statement a SELECT (or RETURNING).' };
+  if (user.fields.length !== expected.fields.length)
+    return { ok: false, why: `Expected ${expected.fields.length} column(s), got ${user.fields.length}. Check which columns the exercise asks for.` };
+  const toRows = (set) => set.rows.map(r => set.fields.map(f => norm(r[f.name])).join('␟'));
+  let a = toRows(user), b = toRows(expected);
+  if (a.length !== b.length) return { ok: false, why: `Expected ${b.length} row(s), got ${a.length}.` };
+  if (!ordered) { a = [...a].sort(); b = [...b].sort(); }
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return { ok: false, why: ordered ? 'Right rows? Check the order: at least one row is in a different position.' : 'Same number of rows, but some values differ. Compare with the hint.' };
+  }
+  return { ok: true };
+}
+async function checkExercise(lesson, i, ex, sql, out) {
+  if (ex.check) {
+    const userRun = await runSQL(sql);
+    renderResult(out, userRun);
+    if (userRun.error) return false;
+    const c = await runSQL(ex.check);
+    const ok = !c.error && lastWithFields(c.results)?.rows?.[0]?.ok === true;
+    out.insertAdjacentHTML('afterbegin', ok
+      ? '<div class="msg ok"><b>Correct.</b> The database confirms it.</div>'
+      : `<div class="msg no"><b>Not yet.</b> ${c.error ? esc(c.error.message) : 'It ran, but the result is not what the exercise asks for.'}</div>`);
+    return ok;
+  }
+  const expected = await runSQL('BEGIN;\n' + ex.solution + '\n;ROLLBACK;');
+  const userRun = await runSQL(sql);
+  renderResult(out, userRun);
+  if (userRun.error || expected.error) return false;
+  const verdict = compareSets(lastWithFields(userRun.results), lastWithFields(expected.results), !!ex.ordered);
+  out.insertAdjacentHTML('afterbegin', verdict.ok
+    ? '<div class="msg ok"><b>Correct.</b> Your result matches.</div>'
+    : `<div class="msg no"><b>Not yet.</b> ${esc(verdict.why)}</div>`);
+  return verdict.ok;
+}
+function markDone(key, card) {
+  store.done[key] = true; saveStore();
+  card.classList.add('done');
+  renderRail();
+}
+
+// ------------------------------------------------------------------ the race simulator
+const RACE = {
+  naive: {
+    label: 'Look, then buy (the bug)',
+    steps: [
+      { who: 'a', text: "BEGIN; SELECT stock → sees 1. 'One left, I can buy it.'", stock: 1 },
+      { who: 'b', text: "BEGIN; SELECT stock → also sees 1. 'One left, I can buy it.'", stock: 1 },
+      { who: 'a', text: 'UPDATE stock = stock - 1', stock: 0 },
+      { who: 'a', text: 'COMMIT. Order placed.', stock: 0 },
+      { who: 'b', text: 'UPDATE stock = stock - 1 (it already decided)', stock: -1 },
+      { who: 'b', text: 'COMMIT. Order placed too.', stock: -1, end: 'Oversold: two orders, one unit. Both looked before either bought.' }
+    ]
+  },
+  atomic: {
+    label: 'Check-and-take in one statement (the lab)',
+    steps: [
+      { who: 'a', text: 'UPDATE … SET stock = stock - 1 WHERE stock >= 1 → 1 row changed. Holds the row lock.', stock: 0 },
+      { who: 'b', text: 'Same UPDATE → must WAIT for A’s lock.', stock: 0, wait: 'b' },
+      { who: 'a', text: 'Creates the order, COMMIT. Lock released.', stock: 0 },
+      { who: 'b', text: 'Re-checks the CURRENT row: 0 >= 1 is false → 0 rows changed → "out of stock".', stock: 0, end: 'Exactly one winner. No error, no retry: the second buyer simply finds nothing to take.' }
+    ]
+  },
+  forupdate: {
+    label: 'SELECT … FOR UPDATE',
+    steps: [
+      { who: 'a', text: 'BEGIN; SELECT stock … FOR UPDATE → 1. Takes the row lock.', stock: 1 },
+      { who: 'b', text: 'BEGIN; SELECT stock … FOR UPDATE → must WAIT.', stock: 1, wait: 'b' },
+      { who: 'a', text: 'UPDATE stock = 0; COMMIT. Lock released.', stock: 0 },
+      { who: 'b', text: 'Unblocks and reads the NEW value: 0 → "out of stock"; ROLLBACK.', stock: 0, end: 'Same lock as the lab’s version, one more statement. Best for multi-item orders (lock in product-id order).' }
+    ]
+  }
+};
+function raceWidget() {
+  const box = document.createElement('div');
+  box.className = 'race';
+  let mode = 'naive', step = 0;
+  const draw = () => {
+    const sc = RACE[mode];
+    const shown = sc.steps.slice(0, step);
+    const cur = shown.at(-1);
+    const lane = (who) => sc.steps.map((s, i) => s.who !== who ? '' :
+      `<li class="${i < step ? (i === step - 1 ? 'now' : '') : ''} ${cur && cur.wait === who && i === step - 1 ? 'wait' : ''}" ${i >= step ? 'style="opacity:.35"' : ''}>${esc(s.text)}</li>`).join('');
+    const stock = cur ? cur.stock : 1;
+    box.innerHTML = `
+      <div class="section-title"><h2 style="font-size:16px">Two buyers, one unit</h2><span>step ${step} of ${sc.steps.length}</span></div>
+      <div class="modes">${Object.entries(RACE).map(([k, v]) => `<button class="btn ${k === mode ? 'on' : ''}" data-mode="${k}">${esc(v.label)}</button>`).join('')}</div>
+      <div class="board">
+        <div class="lane"><h4>Buyer A</h4><ol>${lane('a')}</ol></div>
+        <div class="shelf"><small>stock on the shelf</small><div class="n ${stock < 0 ? 'neg' : ''}">${stock}</div></div>
+        <div class="lane"><h4>Buyer B</h4><ol>${lane('b')}</ol></div>
+      </div>
+      <div class="note">${cur && cur.end ? `<b>${esc(cur.end)}</b>` : (step === 0 ? 'Press Next step to play it.' : '')}</div>
+      <div class="actions"><button class="btn primary" data-act="next" ${step >= sc.steps.length ? 'disabled' : ''}>Next step</button><button class="btn" data-act="reset">Start again</button></div>`;
+  };
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.mode) { mode = b.dataset.mode; step = 0; }
+    if (b.dataset.act === 'next') step++;
+    if (b.dataset.act === 'reset') step = 0;
+    draw();
+  });
+  draw();
+  return box;
+}
+
+// ------------------------------------------------------------------ views
+function renderRail() {
+  const rail = $('#rail');
+  const groups = [...new Set(LESSONS.map(l => l.group))];
+  let html = `<a href="#home" class="${currentId === 'home' ? 'active' : ''}">All concepts</a><a href="#playground" class="${currentId === 'playground' ? 'active' : ''}">Playground</a><a href="#tables" class="${currentId === 'tables' ? 'active' : ''}">Tables and columns</a>`;
+  for (const g of groups) {
+    html += `<h4>${esc(g)}</h4>`;
+    for (const l of LESSONS.filter(x => x.group === g)) {
+      const total = (l.exercises || []).length;
+      const done = (l.exercises || []).filter((_, i) => store.done[exKey(l.id, i)]).length;
+      html += `<a href="#${l.id}" class="${currentId === l.id ? 'active' : ''}"><span>${esc(l.title)}</span><span class="tick ${total && done === total ? 'full' : ''}">${done}/${total}</span></a>`;
+    }
+  }
+  rail.innerHTML = html;
+  const sel = $('#mobile-select');
+  sel.innerHTML = `<option value="home">All concepts</option><option value="playground">Playground</option><option value="tables">Tables and columns</option>` +
+    groups.map(g => `<optgroup label="${esc(g)}">` + LESSONS.filter(x => x.group === g).map(l => `<option value="${l.id}">${esc(l.title)}</option>`).join('') + '</optgroup>').join('');
+  sel.value = currentId || 'home';
+}
+
+function viewHome() {
+  const total = LESSONS.reduce((n, l) => n + (l.exercises || []).length, 0);
+  const done = Object.keys(store.done).length;
+  const groups = [...new Set(LESSONS.map(l => l.group))];
+  const v = $('#view');
+  v.innerHTML = `
+    <div class="eyebrow">DE03 · SQL for Data Professionals</div>
+    <h1 style="font-size:32px">Every SQL concept in the Kloud Kart lab, ready to practise</h1>
+    <p class="lead">A real PostgreSQL database runs inside this page, loaded with a small made-up copy of Kloud Kart: the same six tables as the lab, with the same kinds of faults planted in it. Pick a concept, read the idea, run the examples, then do the exercises. The page checks your answers.</p>
+    <div class="steps">
+      <div><b>1 · Read the idea</b>Plain words, then where it shows up in the lab.</div>
+      <div><b>2 · Run the examples</b>Change them and run again. Ctrl + Enter runs.</div>
+      <div><b>3 · Do the exercises</b>Check answer, Hint, or Show solution when stuck.</div>
+      <div><b>4 · Break things</b>Reset database restores the original data in a second.</div>
+    </div>
+    <div class="card"><div class="section-title"><h2>Your progress</h2><span>${done} of ${total} exercises solved in this browser</span></div><div class="progressbar"><span style="width:${total ? Math.round(100 * done / total) : 0}%"></span></div></div>
+    <div class="section-title"><h2>All concepts</h2><span>${LESSONS.length} lessons, in the order the lab uses them</span></div>
+    <div class="concepts">${groups.map(g => `<div class="concept-group"><h3>${esc(g)}</h3><ol>${LESSONS.filter(l => l.group === g).map(l => `<li><a href="#${l.id}">${esc(l.title)}</a><span class="lab">${esc(l.lab)}</span></li>`).join('')}</ol></div>`).join('')}</div>`;
+}
+
+function viewPlayground() {
+  const v = $('#view');
+  v.innerHTML = `<div class="eyebrow">Free practice</div><h1 style="font-size:28px">Playground</h1>
+    <p class="lead">Write anything. Several statements run in order; every result table is shown. Your draft is kept in this browser.</p>`;
+  const starter = store.drafts.playground ?? `-- Try anything. For example, the low-stock products:
+SELECT product_id, product_name, stock_quantity
+FROM products
+WHERE stock_quantity < 5
+ORDER BY stock_quantity;`;
+  const card = document.createElement('div'); card.className = 'card';
+  card.append(runBlock(starter, 'playground'));
+  v.append(card);
+}
+
+async function viewTables() {
+  const v = $('#view');
+  v.innerHTML = `<div class="eyebrow">Reference</div><h1 style="font-size:28px">Tables and columns</h1>
+    <p class="lead">Everything that exists right now, including views and tables you created. The six lab tables come first.</p><div class="schema" id="schema">Loading…</div>`;
+  if (!db) return;
+  const r = await runSQL(`SELECT c.table_name, c.column_name, c.data_type, t.table_type
+    FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name)
+    WHERE c.table_schema = 'public'
+    ORDER BY CASE c.table_name WHEN 'categories' THEN 1 WHEN 'products' THEN 2 WHEN 'customers' THEN 3 WHEN 'orders' THEN 4 WHEN 'order_items' THEN 5 WHEN 'inventory_log' THEN 6 ELSE 7 END, c.table_name, c.ordinal_position`);
+  const counts = await runSQL(`SELECT 'categories' t, count(*) n FROM categories UNION ALL SELECT 'products', count(*) FROM products UNION ALL SELECT 'customers', count(*) FROM customers UNION ALL SELECT 'orders', count(*) FROM orders UNION ALL SELECT 'order_items', count(*) FROM order_items UNION ALL SELECT 'inventory_log', count(*) FROM inventory_log`);
+  const n = {}; (lastWithFields(counts.results)?.rows || []).forEach(x => n[x.t] = x.n);
+  const by = {};
+  for (const row of lastWithFields(r.results)?.rows || []) (by[row.table_name] ||= { type: row.table_type, cols: [] }).cols.push(row);
+  $('#schema').innerHTML = Object.entries(by).map(([t, info]) => `<div class="card"><h3>${esc(t)}</h3><div class="meta">${info.type === 'VIEW' ? 'view' : 'table'}${n[t] !== undefined ? ` · ${n[t]} rows` : ''}</div><ul>${info.cols.map(c => `<li>${esc(c.column_name)}<span>${esc(c.data_type)}</span></li>`).join('')}</ul></div>`).join('');
+}
+
+async function viewLesson(lesson) {
+  await runLessonSetup(lesson);
+  const v = $('#view');
+  const idx = LESSONS.indexOf(lesson);
+  v.innerHTML = `<div class="eyebrow">${esc(lesson.group)} · lesson ${idx + 1} of ${LESSONS.length}</div>
+    <h1 style="font-size:30px">${esc(lesson.title)}</h1>
+    <div class="labline"><b>In the lab:</b> ${esc(lesson.lab)}</div>
+    <div class="idea">${lesson.idea}</div>`;
+  if (lesson.widget === 'race') v.append(raceWidget());
+  if ((lesson.examples || []).length) {
+    v.insertAdjacentHTML('beforeend', '<div class="section-title"><h2>Examples</h2><span>run them, change them, run again</span></div>');
+    lesson.examples.forEach((ex, i) => {
+      const card = document.createElement('div'); card.className = 'card';
+      card.insertAdjacentHTML('beforeend', `<div><b>${esc(ex.label)}</b>${ex.expectError ? ' <span class="meta">(an error is expected here)</span>' : ''}</div>`);
+      card.append(runBlock(ex.sql, null));
+      v.append(card);
+    });
+  }
+  if ((lesson.exercises || []).length) {
+    v.insertAdjacentHTML('beforeend', '<div class="section-title"><h2>Exercises</h2><span>the page checks your answer</span></div>');
+    lesson.exercises.forEach((ex, i) => v.append(exerciseCard(lesson, ex, i)));
+  }
+  const next = LESSONS[idx + 1];
+  v.insertAdjacentHTML('beforeend', `<div class="actions">${idx > 0 ? `<a class="btn" href="#${LESSONS[idx - 1].id}">← ${esc(LESSONS[idx - 1].title)}</a>` : ''}${next ? `<a class="btn primary" style="margin-left:auto" href="#${next.id}">Next: ${esc(next.title)} →</a>` : ''}</div>`);
+  window.scrollTo(0, 0);
+}
+
+function exerciseCard(lesson, ex, i) {
+  const key = exKey(lesson.id, i);
+  const card = document.createElement('div');
+  card.className = 'card' + (store.done[key] ? ' done' : '');
+  card.insertAdjacentHTML('beforeend', `<div class="card-head"><span class="num">${i + 1}</span><div class="prompt">${ex.prompt}</div></div>`);
+  if (ex.type === 'quiz') {
+    const name = 'q-' + key.replace(/[^a-z0-9]/gi, '-');
+    const quiz = document.createElement('div'); quiz.className = 'quiz';
+    quiz.innerHTML = ex.options.map((o, j) => `<label><input type="radio" name="${name}" id="${name}-${j}" value="${j}"><span>${o}</span></label>`).join('');
+    const actions = document.createElement('div'); actions.className = 'actions';
+    const btn = document.createElement('button'); btn.className = 'btn primary'; btn.textContent = 'Check answer';
+    actions.append(btn);
+    const out = document.createElement('div'); out.className = 'out';
+    btn.addEventListener('click', () => {
+      const picked = quiz.querySelector('input:checked');
+      if (!picked) { out.innerHTML = '<div class="msg no">Pick an answer first.</div>'; return; }
+      const ok = Number(picked.value) === ex.answer;
+      out.innerHTML = ok ? `<div class="msg ok"><b>Correct.</b> ${esc(ex.explain)}</div>` : '<div class="msg no"><b>Not quite.</b> Read the idea above again and try another option.</div>';
+      if (ok) markDone(key, card);
+    });
+    card.append(quiz, actions, out);
+    return card;
+  }
+  const starter = store.drafts[key] ?? '-- Write your answer here, then press Check answer.\n';
+  const ed = makeEditor(starter, key);
+  const actions = document.createElement('div'); actions.className = 'actions';
+  const run = Object.assign(document.createElement('button'), { className: 'btn', textContent: 'Run' });
+  const check = Object.assign(document.createElement('button'), { className: 'btn primary', textContent: 'Check answer' });
+  const hintBtn = Object.assign(document.createElement('button'), { className: 'btn ghost', textContent: 'Hint' });
+  const solBtn = Object.assign(document.createElement('button'), { className: 'btn ghost', textContent: 'Show solution' });
+  actions.append(run, check, hintBtn, solBtn);
+  const extra = document.createElement('div');
+  const out = document.createElement('div'); out.className = 'out';
+  run.addEventListener('click', () => guarded(run, async () => renderResult(out, await runSQL(ed.value))));
+  ed.addEventListener('run', () => run.click());
+  check.addEventListener('click', () => guarded(check, async () => { if (await checkExercise(lesson, i, ex, ed.value, out)) markDone(key, card); }));
+  hintBtn.addEventListener('click', () => { extra.innerHTML = `<div class="hint"><b>Hint:</b> ${esc(ex.hint)}</div>`; });
+  solBtn.addEventListener('click', () => {
+    extra.innerHTML = `<div class="solution"><b>One correct answer</b> (yours can differ and still be right):<pre><code>${esc(ex.solution)}</code></pre><button class="btn" type="button">Copy into the editor</button></div>`;
+    extra.querySelector('button').addEventListener('click', () => { ed.value = ex.solution; ed.dispatchEvent(new Event('input')); ed.rows = Math.min(18, ex.solution.split('\n').length + 1); });
+  });
+  card.append(ed, actions, extra, out);
+  return card;
+}
+
+// ------------------------------------------------------------------ routing
+async function route() {
+  const id = (location.hash || '#home').slice(1) || 'home';
+  currentId = lessonById(id) ? id : (['home', 'playground', 'tables'].includes(id) ? id : 'home');
+  renderRail();
+  if (currentId === 'home') viewHome();
+  else if (currentId === 'playground') viewPlayground();
+  else if (currentId === 'tables') await viewTables();
+  else await viewLesson(lessonById(currentId));
+}
+window.addEventListener('hashchange', route);
+$('#nav-home').addEventListener('click', () => { location.hash = 'home'; });
+$('#nav-playground').addEventListener('click', () => { location.hash = 'playground'; });
+$('#nav-tables').addEventListener('click', () => { location.hash = 'tables'; });
+$('#mobile-select').addEventListener('change', (e) => { location.hash = e.target.value; });
+$('#reset-db').addEventListener('click', (e) => guarded(e.currentTarget, async () => {
+  await freshDatabase();
+  if (lessonById(currentId)) await runLessonSetup(lessonById(currentId));
+  if (currentId === 'tables') await viewTables();
+}));
+
+route();
+try {
+  await startEngine();
+  await freshDatabase();
+  if (lessonById(currentId)) await runLessonSetup(lessonById(currentId));
+  if (currentId === 'tables') await viewTables();
+} catch (e) {
+  setStatus('failed', 'Could not start PostgreSQL');
+  $('#view').insertAdjacentHTML('afterbegin', `<div class="msg err"><b>The database could not start.</b> ${esc(e.message || e)}<pre>Try reloading the page. A recent desktop browser (Chrome, Edge, Firefox, Safari) is needed.</pre></div>`);
+}
+</script>
